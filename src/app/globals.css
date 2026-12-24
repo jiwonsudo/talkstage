@@ -2688,3 +2688,10 @@ p.field-err { margin: 6px 0 0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rd-ai b { color: color-mix(in oklab, var(--purple) 55%, #fff); } }
 :root[data-theme="dark"] .rd-ai b { color: color-mix(in oklab, var(--purple) 55%, #fff); }
 .ai-to .ai-tag, .ai-ends .ai-tag { display: inline-block; height: auto; background: var(--purple); color: #fff; padding: 2px 7px; margin-right: 4px; font-size: 12px; line-height: inherit; vertical-align: 1px; }
+
+/* 요금표 머리: 세 칸의 제목·가격·설명·혜택·버튼 줄을 서브그리드로 맞춰요(칸마다 높이가 달라 제목이 어긋났음) */
+.cmp-head .cmp-plan { grid-row: span 5; grid-template-rows: subgrid; align-content: normal; }
+.cmp-head .cmp-plan h3 { align-self: end; }
+.cmp-head .cmp-plan .perks { grid-row: 4; align-self: start; justify-content: flex-start; margin: 2px 0 6px; }
+.cmp-head .cmp-plan > :last-child { grid-row: 5; align-self: end; }
+@media (min-width: 821px) { .cmp-head .cmp-lab { grid-row: span 5; } }
