@@ -59,6 +59,6 @@ const ratio = (a: number, b: number) => `${Math.round((a / b) * 10) / 10}`.repla
 /** 유료 요금제가 아래 요금제보다 더 쓰는 것(요금제 카드 뱃지) */
 export const PLAN_PERKS: Record<PlanId, string[]> = {
   Opening: [],
-  Spotlight: [`무료의 ${ratio(PLANS.Spotlight.credits, PLANS.Opening.credits)}배 크레딧`, 'AI 대본 코칭', '회차별 비교'],
+  Spotlight: [`Opening의 ${ratio(PLANS.Spotlight.credits, PLANS.Opening.credits)}배 크레딧`, 'AI 대본 코칭', '회차별 비교'],
   Headliner: [`Spotlight의 ${ratio(PLANS.Headliner.credits, PLANS.Spotlight.credits)}배 크레딧`, 'AI 대본 코칭', '리포트 PDF'],
 };
