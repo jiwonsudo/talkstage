@@ -10,6 +10,7 @@ import { outcomeLabel, purposeOf, type Draft } from '@/lib/rehearsal/draft';
 import { aidOf, audienceOf, isShowing } from '@/lib/delivery';
 import { showPose } from '@/lib/coach/showing';
 import { CAT_LABEL, POSTURES, fmtTime, type CatId } from '@/lib/scenarios';
+import { PHONE_MQ, isPhone, lensSide } from '@/lib/phone';
 import { SegPill } from '@/components/ui/SegPill';
 
 export type StudioResult = { result: Analysis; videoURL: string; durationSec: number; setup: Setup };
@@ -42,6 +43,10 @@ type Props = {
   onDone: (r: StudioResult) => void;
   /** 카메라 없이 음성만 ↔ 영상+음성 전환(녹화 화면을 새로 열어요) */
   onMode: (m: RecordMode) => void;
+  /** 폰은 두 화면으로 나눠요: 설정·팁을 먼저 보고, 다음 화면에서 전체 화면 카메라로 녹화. cam = 카메라 화면인지 */
+  cam: boolean;
+  onOpenCam: () => void;
+  onCloseCam: () => void;
 };
 
 /**
@@ -51,9 +56,11 @@ type Props = {
 // 음성만 녹음에서는 카메라·시선·몸짓 팁을 빼요(분석하지 않으니까요).
 const VISUAL_TIP = /카메라|렌즈|시선|눈을|눈은|바라|손|제스처|자세|몸|가리키|들어 보이|화면/;
 
-export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, onMode }: Props) {
+export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, onMode, cam: camView, onOpenCam, onCloseCam }: Props) {
   const p = purposeOf(draft);
   const voice = setup.mode === 'voice';
+  const [paged] = useState(isPhone);
+  const showCam = !paged || camView; // 폰에서 설정을 보는 동안은 카메라를 켜지 않아요
   const aid = aidOf(draft.purposeId, setup.aid);
   const audience = audienceOf(aid, draft.posture); // 청중이 여럿이면 옆 사람을 보는 것도 시선 OK
   const camRef = useRef<HTMLVideoElement>(null);
@@ -78,6 +85,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   const [level, setLevel] = useState(0);
   const [cue, setCue] = useState<{ text: string; n: number } | null>(null);
   const [error, setError] = useState('');
+  const [turned, setTurned] = useState(false); // 녹화 중에 폰을 돌렸는지
   const [cutSec, setCutSec] = useState(0); // 끊긴 녹화 길이(초)
   const [prefs] = useState(() => {
     try { return JSON.parse(localStorage.getItem(PREFS) ?? '{}') as { stt?: unknown; cues?: unknown; sttServer?: unknown }; } catch { return {}; }
@@ -115,7 +123,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   // 녹화 중에 바뀌는 값은 다시 그리지 않도록 ref 에 둬요.
   const r = useRef({
     stream: null as MediaStream | null, audio: null as AudioMeter | null, models: null as VisionModels | null,
-    phase: 'idle' as Phase, lastDet: 0, frames: [] as VisionFrame[], calibFrames: [] as VisionFrame[], calib: null as Calibration | null,
+    phase: 'idle' as Phase, wide: null as boolean | null /* 녹화 시작 때 영상이 가로였는지 */, lastDet: 0, frames: [] as VisionFrame[], calibFrames: [] as VisionFrame[], calib: null as Calibration | null,
     recStart: 0, recorder: null as MediaRecorder | null, chunks: [] as Blob[], mime: '', transcriber: null as Transcriber | null,
     cooldown: {} as Record<string, number>, quietSince: null as number | null, lastQuiet: 0, cueTimer: 0 as unknown as ReturnType<typeof setTimeout>,
     hudTimer: 0 as unknown as ReturnType<typeof setInterval>,
@@ -199,7 +207,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
       setFileOk(false); setFile((f) => (f ? { ...f, key: f.key + 1 } : f));
     } else {
       fileVidRef.current?.pause();
-      startCamera();
+      if (showCam) startCamera();
     }
   };
 
@@ -223,10 +231,12 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   // 화면을 떠날 때 리포트로 넘기지 않은 파일 주소는 지워요
   useEffect(() => () => { const u = fileUrlRef.current; if (u && u !== handedRef.current) URL.revokeObjectURL(u); }, []);
 
-  // 카메라와 분석 모델을 켜고, 화면을 떠나면 모두 꺼요.
+  // 카메라 화면이 열리면 카메라를 켜요(데스크톱은 바로). 파일을 고른 상태면 켜지 않아요. 끄는 건 아래 effect 가 해요.
+  useEffect(() => { if (showCam && srcRef.current === 'camera') startCamera(); }, [showCam, startCamera]);
+
+  // 분석 모델을 미리 불러오고, 화면을 떠나면 카메라까지 모두 꺼요.
   useEffect(() => {
     const st = r.current;
-    startCamera();
     let live = true;
     if (!voice) loadVision().then((m) => {
       if (!live) { m.pose.close(); m.face.close(); return; }
@@ -242,14 +252,14 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
       st.stream?.getTracks().forEach((t) => t.stop()); st.stream = null;
       st.models?.pose.close(); st.models?.face.close(); st.models = null;
     };
-  }, [startCamera, voice]);
+  }, [voice]);
 
   // 영상·인식 선 상자를 실제 영상 비율로 잡아요. 폰(760px 이하)은 그 상자를 무대를 덮을 만큼 키워 가운데 둬요(cover).
   // CSS 컨테이너 단위만으로 계산하면 iOS 뒤 카메라에서 상자 비율이 어긋나 영상이 옆으로 늘어나 보였어서, 크기를 직접 재서 px 로 넣어요.
   // 카메라를 바꾸거나 폰을 돌리면 영상 크기가 바뀌는데 iOS 는 resize 이벤트를 빼먹기도 해서 0.5초마다도 확인해요.
   useEffect(() => {
     const m = mediaRef.current!, stage = m.parentElement!;
-    const mq = matchMedia('(max-width: 760px)');
+    const mq = matchMedia(PHONE_MQ);
     let last = '';
     const fit = () => {
       const v = vid();
@@ -268,7 +278,9 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
         return;
       }
       if (!H) return;
-      const [w, h] = W / H > va ? [W, W / va] : [H * va, H];
+      // 눕힌 폰은 위아래가 많이 잘려서 머리가 안 보여요. 그때는 영상 전체를 보여 줘요(contain).
+      const fill = W > H ? W / H < va : W / H > va;
+      const [w, h] = fill ? [W, W / va] : [H * va, H];
       m.style.width = `${Math.ceil(w)}px`; m.style.height = `${Math.ceil(h)}px`;
     };
     const els = [camRef.current, fileVidRef.current].filter((x): x is HTMLVideoElement => !!x);
@@ -321,12 +333,16 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
       if (many !== crowdRef.current) { crowdRef.current = many; setCrowd(many); }
       // 카메라를 바꾸면 폭은 같고 높이만 다를 수 있어서 둘 다 봐요(높이가 남으면 인식 선이 영상과 어긋남)
       if (ov.width !== cam.videoWidth || ov.height !== cam.videoHeight) { ov.width = cam.videoWidth; ov.height = cam.videoHeight; }
+      // 녹화 중에 폰을 돌리면 저장되는 영상이 눕거나 잘릴 수 있어서 바로 알려요
+      const wide = cam.videoWidth > cam.videoHeight;
+      if (st.phase !== 'rec') st.wide = wide;
+      setTurned(!fromFile && st.phase === 'rec' && st.wide !== null && wide !== st.wide);
       drawOverlay(ov.getContext('2d')!, res, ov.width, ov.height, colors);
       const t = st.phase !== 'rec' ? 0 : fromFile ? cam.currentTime : (now - st.recStart) / 1000;
       const f = extractFeatures(t, res.pose, res.face, cam.videoWidth / cam.videoHeight);
       if (st.phase === 'calib') st.calibFrames.push(f);
       else if (st.phase === 'rec') st.frames.push(f);
-      else if (!fromFile) setFraming(framingOf(f, draft.posture));
+      else if (!fromFile) setFraming(framingOf(f, draft.posture, facingRef.current === 'user' ? lensSide() : null));
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -415,7 +431,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
 
   const begin = useCallback(async () => {
     const st = r.current;
-    if (matchMedia('(max-width: 760px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' }); // 폰: 카메라 화면이 꽉 보이게
+    if (isPhone()) window.scrollTo({ top: 0, behavior: 'smooth' }); // 폰: 카메라 화면이 꽉 보이게
     if (srcRef.current === 'file') { beginFile(); return; }
     if (!st.stream || !st.audio) return;
     setError('');
@@ -620,7 +636,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
 
   return (
     <section className="screen">
-      <div className={`studio${recording ? ' is-rec' : ''}`}>
+      <div className={`studio${recording ? ' is-rec' : ''}${paged ? (camView ? ' is-cam' : ' is-ready') : ''}`}>
         <div className="stage-col">
           {!voice && phase === 'idle' && (
             <div className="seg src-seg" role="radiogroup" aria-label="분석할 영상">
@@ -674,6 +690,12 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
             )}
             {isFile && file && fileErr && phase === 'idle' && <div className="framing is-warn" role="alert">{fileErr}</div>}
             {!voice && !isFile && camOn && phase === 'idle' && framing && <div className={`framing ${framing.ok ? 'is-ok' : 'is-warn'}`}>{framing.msg}</div>}
+            {paged && camView && phase === 'idle' && (
+              <button type="button" className="cam-back" onClick={onCloseCam} aria-label="설정으로 돌아가기">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 5l-7 7 7 7" /></svg>
+              </button>
+            )}
+            {turned && <div className="turn-warn" role="alert">녹화 중에는 폰을 돌리지 마세요. 시작할 때 방향으로 돌려 주세요.</div>}
             {phase === 'calib' && (
               <div className="countdown"><span>{count}</span><p>{voice ? <>잠시 조용히 있어 주세요.<br />주변 소음을 측정하고 있어요.</> : <>렌즈를 보고 바른 자세로 잠시 조용히 있어 주세요.<br />기준 자세와 주변 소음을 측정하고 있어요.</>}</p></div>
             )}
@@ -762,8 +784,17 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
           )}
           {error && <p className="focus-note" role="alert">{error}</p>}
           <div className="rec-wrap">
-            <button type="button" className="btn-fill btn-rec" disabled={!ready || phase !== 'idle'} onClick={begin}><i aria-hidden="true" />{recText}</button>
-            <p className="rec-label">{recLabel}</p>
+            {paged ? (
+              <>
+                <button type="button" className="btn-fill btn-block" onClick={onOpenCam}>{voice ? '다음: 녹음 화면으로' : isFile ? '다음: 영상 고르기' : '다음: 카메라 켜기'}</button>
+                <p className="rec-label">{voice ? '다음 화면에서 녹음을 시작해요.' : isFile ? '다음 화면에서 영상을 고르고 분석해요.' : '다음 화면에서 구도를 맞추고 녹화를 시작해요. 세로·가로 모두 돼요.'}</p>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn-fill btn-rec" disabled={!ready || phase !== 'idle'} onClick={begin}><i aria-hidden="true" />{recText}</button>
+                <p className="rec-label">{recLabel}</p>
+              </>
+            )}
           </div>
           <button type="button" className="btn-plain" onClick={onEdit}>설정 수정</button>
           {phase === 'idle' && !isFile && (
@@ -779,7 +810,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
 
 const matchMediaCoarse = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
-function framingOf(f: VisionFrame, posture: Draft['posture']): { msg: string; ok: boolean } {
+function framingOf(f: VisionFrame, posture: Draft['posture'], lens: ReturnType<typeof lensSide>): { msg: string; ok: boolean } {
   const bad = (msg: string) => ({ msg, ok: false });
   if (posture === 'seated') {
     if (!f.pose) return bad('어깨가 보이도록 조금 뒤로 앉아 주세요.');
@@ -793,5 +824,5 @@ function framingOf(f: VisionFrame, posture: Draft['posture']): { msg: string; ok
     if (!f.fullBody) return bad('머리부터 발끝까지 보이도록 뒤로 물러나 주세요.');
     if (!f.face) return bad('얼굴이 잘 보이도록 조명을 앞쪽에 두세요.');
   }
-  return { msg: '좋아요. 이 위치에서 시작하세요.', ok: true };
+  return { msg: lens ? `좋아요. 화면 ${lens} 끝의 렌즈를 보고 시작하세요.` : '좋아요. 이 위치에서 시작하세요.', ok: true };
 }

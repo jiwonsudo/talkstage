@@ -17,6 +17,7 @@ import { KEEP_FREE, KEEP_PAID, lastGoal, saveCoach, saveReport } from '@/lib/dat
 import type { TalkCoach } from '@/lib/coach/rehearsalCoach';
 import { ScriptCheck } from './ScriptCheck';
 import { useToast } from '@/components/ui/Toast';
+import { isPhone } from '@/lib/phone';
 import { Studio, type StudioResult } from './Studio';
 import { STEPS, Wizard, type StepId } from './Wizard';
 
@@ -27,10 +28,10 @@ const stepOf = (sp: URLSearchParams) => {
   return Number.isInteger(s) && s > 0 ? Math.min(s, STEPS.length - 1) : 0;
 };
 /** 설정 단계마다 브라우저 기록을 남겨서 뒤로(내비 화살표·폰 뒤로 가기)가 이전 단계로 가게 해요. */
-const pushView = (step: number, view: 'wizard' | 'script' = 'wizard') => {
+const pushView = (step: number, view: 'wizard' | 'script' | 'cam' = 'wizard') => {
   const u = new URL(location.href);
   u.searchParams.set('step', String(step));
-  if (view === 'script') u.searchParams.set('view', 'script'); else u.searchParams.delete('view');
+  if (view !== 'wizard') u.searchParams.set('view', view); else u.searchParams.delete('view');
   u.searchParams.delete('resume');
   history.pushState(null, '', u.pathname + u.search);
 };
@@ -83,6 +84,13 @@ export function RehearsalFlow() {
   const [focus, setFocus] = useState<CatId | null>(null);
   const [autoStart, setAutoStart] = useState(false);
   const [run, setRun] = useState(0); // 다시 녹화할 때 Studio 를 새로 마운트하려고 써요
+  // 폰: 녹화 설정 화면 다음에 전체 화면 카메라가 따로 있어요. 뒤로 가면 설정 화면으로(녹화 화면은 새로 만들어서 카메라가 꺼져요).
+  const [cam, setCam] = useState(false);
+  const camRef = useRef(false);
+  const openCam = () => {
+    if (new URLSearchParams(location.search).get('view') !== 'cam') pushView(stepRef.current, 'cam');
+    camRef.current = true; setCam(true);
+  };
   const [done, setDone] = useState<(StudioResult & { id: string }) | null>(null);
   const [coach, setCoach] = useState<TalkCoach | null>(null);
   const [goal, setGoal] = useState('');
@@ -123,6 +131,7 @@ export function RehearsalFlow() {
   // 뒤로/앞으로 가기: 주소의 step·view 로 화면을 맞춰요(녹화·리포트에서 뒤로 가면 설정으로 돌아와요).
   useEffect(() => {
     const onPop = () => {
+      if (camRef.current) { camRef.current = false; setCam(false); setRun((n) => n + 1); return; }
       const sp = new URLSearchParams(location.search);
       const n = stepOf(sp);
       stepRef.current = n;
@@ -176,7 +185,7 @@ export function RehearsalFlow() {
   );
   // 대본만 분석하다가 녹화로 넘어가면 영상+음성으로 바꿔요(녹화 화면에서 음성만으로 바꿀 수 있어요).
   const toFull = () => update((d) => (d.mode === 'script' ? { ...d, mode: 'full' } : d));
-  const toStudio = (auto = false) => { setAutoStart(auto); setRun((n) => n + 1); setStage('studio'); top(); };
+  const toStudio = (auto = false) => { if (auto && isPhone()) openCam(); setAutoStart(auto); setRun((n) => n + 1); setStage('studio'); top(); };
   // 마지막 단계에서만 로그인을 받아요. 소셜 로그인은 페이지를 떠났다가 마지막 단계로 돌아와요.
   const signedIn = (fn: () => void) => requireAuth(fn, '고른 설정은 그대로 남아 있어요. 로그인하면 바로 이어서 진행해요.', `/rehearsal/new?step=${STEPS.length - 1}&resume=1`);
 
@@ -213,6 +222,7 @@ export function RehearsalFlow() {
   };
 
   const onDone = (r: StudioResult) => {
+    camRef.current = false; setCam(false);
     dropVideo();
     urlRef.current = r.videoURL;
     void commit({ ...r, id: crypto.randomUUID() }); // 다시 시도해도 같은 번호라 크레딧이 두 번 빠지지 않아요
@@ -289,6 +299,7 @@ export function RehearsalFlow() {
           onFocusClear={() => setFocus(null)}
           onEdit={() => { pushView(0); setStage('wizard'); setStep(0); top(); }}
           onDone={onDone}
+          cam={cam} onOpenCam={openCam} onCloseCam={() => { setAutoStart(false); history.back(); }}
           onMode={(m) => { update((d) => ({ ...d, mode: m })); setRun((n) => n + 1); }} />
       );
     case 'report': {

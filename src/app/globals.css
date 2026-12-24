@@ -415,7 +415,7 @@ main { max-width: 1240px; margin: 0 auto; padding-block: 0 72px; padding-left: m
 .cam-flip:active { transform: scale(.92) rotate(-30deg); }
 .cam-flip svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (pointer: fine) { .cam-flip { display: none; } }
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   /* 카메라 화면이 무지갯빛 영역을 꽉 채워요(cover). 인식 선(canvas)도 같은 cover 라 영상과 딱 맞아요. */
   /* 폰: 카메라 화면이 내비 아래 화면 전체를 채워요. 녹화 전·중 높이가 같아서 비율이 바뀌지 않아요. */
   .stage { height: calc(100svh - 84px); min-height: 440px; }
@@ -2592,7 +2592,7 @@ p.field-err { margin: 6px 0 0; }
   /* 원·점·얇은 막대 */
   .av, .avatar, .bar-dot, .bezel-ring, .btn-rec i, .ck-ico, .clip-banner::before, .cue-chip i, .dc-dot, .dir, .dlg-x, .dot, .dp-btn, .flow-steps li i,
   .framing::before, .who-hint::before, .hc i, .hl-play, .issue > i, .live, .marquee-track i, .ml-dot, .nav-btn, .nv-meter li::before, .opt .check, .opt-num, .pc-go, .pl-btn,
-  .rec-pill i, .dr-num, .rec-big, .rec-big i, .vs-mic, .vs-mic::before, .ai-fixes li::before, .help-q, .help-link i, .simple-coach li::before, .menu-cr > i, .menu-cr > i > i, .bl-bar, .bl-bar i, .recent-acct .avatar, .cam-flip, .spin, .spot, .st i, .switch::before, .tl-head i::before,
+  .rec-pill i, .dr-num, .rec-big, .rec-big i, .vs-mic, .vs-mic::before, .ai-fixes li::before, .help-q, .help-link i, .simple-coach li::before, .menu-cr > i, .menu-cr > i > i, .cam-back, .bl-bar, .bl-bar i, .recent-acct .avatar, .cam-flip, .spin, .spot, .st i, .switch::before, .tl-head i::before,
   .bar, .bar-band, .bar-fill, .db-bar, .flow-bar, .hp-bar, .meter, .r-score-bar, .r-score-bar i, .sm-bar, .sm-bar i, .wiz-bar, .wiz-bar i, .issues button::before, .lg-filler, .pf-eq i { corner-shape: round; }
   /* 알약 */
   .perks i, .avatar-btn, .badge, .btn-fill, .btn, .btn-plain, .btn-ghost, .btn-stop, .btn-white, .chip, .chip-btn, .clip-banner, .cue-chip, .db-cats em, .ev-grid em, .ev-type,
@@ -2662,7 +2662,7 @@ p.field-err { margin: 6px 0 0; }
 
 /* 녹화 화면 아래쪽 버튼(폰 전용). 데스크톱은 오른쪽 패널의 버튼을 써요. */
 .stage-ctrl { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   .stage-ctrl { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; gap: 8px; padding: 16px 16px 20px; pointer-events: none; }
   .stage-ctrl > * { pointer-events: auto; }
   .rec-big { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); transition: transform .3s var(--spring), opacity .2s; }
@@ -2763,3 +2763,41 @@ p.field-err { margin: 6px 0 0; }
 .title-menu button[aria-selected="true"] { background: var(--surface-2); }
 .title-menu button b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .title-menu button small { flex: none; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+
+/* ── 폰 녹화: 설정 화면(is-ready) → 전체 화면 카메라(is-cam) ── */
+.studio.is-ready, .studio.is-cam { grid-template-columns: minmax(0, 1fr); }
+.is-ready .stage, .is-ready .stage-bar { display: none; }
+.is-ready .stage-col > .src-seg { position: relative; top: auto; left: auto; right: auto; }
+.is-ready .ready { position: static; }
+.studio.is-ready .ready .rec-wrap { display: grid; }
+html:has(.studio.is-cam) { overflow: hidden; }
+.screen:has(> .studio.is-cam) { animation: none; } /* 등장 모션이 남아 있으면 전체 화면(fixed)이 .screen 안에 갇혀요 */
+.is-cam .ready, .is-cam .stage-bar, .is-cam .stage-col > .src-seg { display: none; }
+.studio.is-cam .stage-col { position: fixed; inset: 0; z-index: 60; max-width: none; background: #000; display: block; animation: cam-in .35s var(--ease); }
+@keyframes cam-in { from { opacity: 0; transform: translateY(24px); } }
+.studio.is-cam .stage { height: 100%; min-height: 0; border-radius: 0; background: #000; box-shadow: none; }
+.is-cam .stage::before { display: none; }
+.cam-back { position: absolute; z-index: 6; top: calc(14px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px)); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #111; box-shadow: var(--shadow); cursor: pointer; }
+.cam-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.is-cam .stage-ctrl { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.is-cam .cam-flip { bottom: calc(34px + env(safe-area-inset-bottom, 0px)); }
+.is-cam .hud-in { position: absolute; inset: env(safe-area-inset-top, 0px) 0 0; }
+.is-cam .hud-in .hud-prog { top: 0; }
+.is-cam .hud-top { position: absolute; }
+.is-cam .who-hint { top: calc(16px + env(safe-area-inset-top, 0px)); }
+.studio.is-cam.is-rec .who-hint { top: calc(108px + env(safe-area-inset-top, 0px)); }
+.turn-warn { position: absolute; z-index: 5; left: 50%; top: 30%; translate: -50% 0; width: max-content; max-width: 86%; padding: 12px 18px; border-radius: var(--r-md); background: var(--red); color: #fff; font-size: 14px; font-weight: 700; line-height: 1.45; text-align: center; }
+/* 눕힌 폰: 버튼은 오른쪽 세로줄, 영상은 전체가 보이게 가운데 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-cam .stage-ctrl { left: auto; top: 0; width: 148px; right: env(safe-area-inset-right, 0px); align-content: center; padding: 12px; }
+  .is-cam .st-row { flex-direction: column; align-items: center; }
+  .is-cam .btn-stop { height: 48px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+  .is-cam .cam-flip { top: calc(14px + env(safe-area-inset-top, 0px)); bottom: auto; right: calc(48px + env(safe-area-inset-right, 0px)); }
+  .is-cam .framing { left: calc(76px + env(safe-area-inset-left, 0px)); right: calc(160px + env(safe-area-inset-right, 0px)); bottom: 14px; }
+  .is-cam .hud-top, .is-cam .hud-chips { left: calc(16px + env(safe-area-inset-left, 0px)); right: calc(160px + env(safe-area-inset-right, 0px)); }
+  /* 상태 칩은 시간·목표와 같은 줄에: 아래에 두면 얼굴을 가려요 */
+  .is-cam .hud-chips { top: calc(18px + env(safe-area-inset-top, 0px)); padding: 0 92px; flex-wrap: nowrap; }
+  .is-cam .hud-transcript { left: calc(76px + env(safe-area-inset-left, 0px)); right: calc(160px + env(safe-area-inset-right, 0px)); bottom: 12px; }
+  .is-cam .voice-stage, .is-cam .file-pick { padding: 16px 160px 16px 76px; }
+  .is-cam .countdown span { font-size: 96px; }
+}

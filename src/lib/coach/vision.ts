@@ -204,7 +204,8 @@ export function extractFeatures(t: number, poseRes: PoseLandmarkerResult | undef
   const F: FrameDraft = { t, pose: false, face: false };
   const lm = poseRes?.landmarks?.[0];
   if (lm) {
-    const P = (i: number) => ({ x: lm[i].x * ar, y: lm[i].y, v: lm[i].visibility ?? 1, nx: lm[i].x, ny: lm[i].y });
+    // 가로 좌표는 화면 가운데가 0. 폰을 돌려 비율이 바뀌어도 위치가 튀지 않게요
+    const P = (i: number) => ({ x: (lm[i].x - 0.5) * ar, y: lm[i].y, v: lm[i].visibility ?? 1, nx: lm[i].x, ny: lm[i].y });
     const ls = P(11), rs = P(12);
     if (ls.v > 0.5 && rs.v > 0.5) {
       F.pose = true;
