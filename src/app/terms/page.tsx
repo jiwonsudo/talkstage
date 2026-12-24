@@ -13,7 +13,7 @@ export default function Terms() {
       <p className="subtitle">시행일 {TERMS_VERSION}</p>
 
       <h2>1. 목적과 운영자</h2>
-      <p>이 약관은 {OPERATOR.name}(이하 “운영자”)이 제공하는 발표 리허설 코칭 서비스 Talkstage(이하 “서비스”)를 이용하는 조건과 서로의 권리·의무를 정해요. 문의는 {OPERATOR.email || '(공개 전)'}로 받아요.</p>
+      <p>이 약관은 {OPERATOR.name}(이하 “운영자”)이 제공하는 발표 리허설 코칭 서비스 Talkstage(이하 “서비스”)를 이용하는 조건과 서로의 권리·의무를 정해요. 문의는 로그인한 뒤 <Link href="/me/support">지원 받기</Link>에서 보내거나 {OPERATOR.email || '(공개 전)'}로 보내 주세요.</p>
 
       <h2>2. 이용 자격과 계정</h2>
       <ul>

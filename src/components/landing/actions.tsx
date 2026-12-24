@@ -45,6 +45,7 @@ export function FooterAction({ fx, className, children }: BtnProps & { fx: strin
   const onClick = () => {
     if (fx === 'new') start();
     else if (fx === 'login') { if (user) toast('이미 로그인되어 있어요'); else openAuth({ mode: 'in', next: '/me/rehearsals' }); }
+    else if (fx === 'support') { if (user) router.push('/me/support'); else openAuth({ mode: 'in', next: '/me/support' }); }
     else if (fx === 'mine') { if (user) router.push('/me/rehearsals'); else openAuth({ mode: 'in', next: '/me/rehearsals' }); }
   };
   return <button type="button" className={className} onClick={onClick}>{children}</button>;

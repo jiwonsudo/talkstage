@@ -34,6 +34,7 @@ export function Footer() {
             <h3>알아보기</h3>
             <a href="#how">사용 방법</a>
             <a href="#teams">팀 · 기업용</a>
+            <FooterAction fx="support">문의하기</FooterAction>
             <ContactButton kind="biz">도입 문의</ContactButton>
             <ContactButton kind="edu">교육기관 문의</ContactButton>
             <a href="#evidence">코칭 근거</a>
@@ -41,7 +42,7 @@ export function Footer() {
         </nav>
       </div>
       <div className="foot-bot">
-        <span>© 2026 Talkstage · 무료 베타{LEGAL_READY && ` · 운영 ${OPERATOR.name} · ${OPERATOR.email}`}</span>
+        <span>© 2026 Talkstage · 무료 베타{LEGAL_READY && ` · 운영 ${OPERATOR.name}`}</span>
         {LEGAL_READY && <span className="foot-legal"><Link href="/terms">이용약관</Link><Link href="/privacy"><b>개인정보처리방침</b></Link></span>}
         <span className="foot-lang"><b>한국어</b><span lang="en">English · 추후 출시</span></span>
       </div>
