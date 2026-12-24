@@ -50,7 +50,7 @@ export function FindAccount({ closeBtn, view, email, onView, onBack }: { closeBt
               ? <>가입된 주소에만 메일을 보냈어요. <b>메일이 온 주소가 가입한 이메일</b>이에요. 비밀번호가 기억나면 그 이메일로 바로 로그인하면 돼요.</>
               : <><b>{sent[0]}</b>로 가입한 계정이 있으면 메일이 가요. 메일의 링크를 누르면 새 비밀번호를 정할 수 있어요.</>}
           </p>
-          <p className="soc-note">몇 분이 지나도 안 오면 스팸함을 확인해 주세요. 그래도 없으면 다른 이메일이나 카카오·Google로 가입했을 수 있어요.</p>
+          <p className="soc-note">메일이 안 보이면 스팸함도 확인해 주세요. 몇 분이 지나도 없으면 다른 이메일이나 카카오·Google로 가입했을 수 있어요.</p>
           <p className="auth-err" role="alert">{err}</p>
           <button type="button" className="btn-fill btn-block" onClick={onBack}>로그인으로 돌아가기</button>
           <button type="button" className="link-btn find-more" disabled={wait > 0 || busy} onClick={() => void send(sent)}>{wait > 0 ? `${wait}초 뒤에 다시 보낼 수 있어요` : '메일 다시 보내기'}</button>

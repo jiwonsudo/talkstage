@@ -19,7 +19,7 @@ const DEFAULT_SUB = '리허설 기록을 계정에 모으고 지난 리허설과
 function friendly(message: string) {
   if (/invalid login credentials/i.test(message)) return '이메일 또는 비밀번호가 맞지 않아요.';
   if (/already registered|already exists/i.test(message)) return '이미 가입된 이메일이에요. 로그인해 주세요.';
-  if (/email not confirmed/i.test(message)) return '메일함에서 인증 링크를 먼저 눌러 주세요.';
+  if (/email not confirmed/i.test(message)) return '메일함에서 인증 링크를 먼저 눌러 주세요. 메일이 안 보이면 스팸함도 확인해 주세요.';
   if (/password/i.test(message) && /least|short|weak/i.test(message)) return '비밀번호는 8자 이상으로 정해 주세요.';
   if (/rate limit|too many/i.test(message)) return '잠시 뒤에 다시 시도해 주세요.';
   return '로그인하지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
@@ -51,6 +51,7 @@ export function AuthDialog({ open, mode: initialMode, reason, next, find: initia
   const [last, setLast] = useState<LastLogin | null>(null);
   const [other, setOther] = useState(false);
   const pwRef = useRef<HTMLInputElement>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     const d = ref.current;
@@ -68,6 +69,9 @@ export function AuthDialog({ open, mode: initialMode, reason, next, find: initia
       setTimeout(() => { setClosing(false); d.close(); }, 220);
     }
   }, [open, initialMode, initialFind]);
+
+  // 안내가 창 아래쪽에 떠서 낮은 화면에서는 잘려요. 뜨면 보이는 곳까지 내려 줘요
+  useEffect(() => { if (note) noteRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [note]);
 
   const up = mode === 'up';
   const [age, setAge] = useState(false);
@@ -107,7 +111,7 @@ export function AuthDialog({ open, mode: initialMode, reason, next, find: initia
         });
         if (error) throw error;
         // 이메일 인증을 켜 두면 세션 없이 돌아와요.
-        if (!data.session) { setNote(`${email}로 인증 메일을 보냈어요. 메일의 링크를 누르면 바로 시작할 수 있어요.`); return; }
+        if (!data.session) { setNote(`${email}로 인증 메일을 보냈어요. 메일의 링크를 누르면 바로 시작할 수 있어요. 메일이 안 보이면 스팸함도 확인해 주세요.`); return; }
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -201,7 +205,7 @@ export function AuthDialog({ open, mode: initialMode, reason, next, find: initia
         <label className="field"><span>비밀번호</span><input ref={pwRef} name="password" type="password" autoComplete={up ? 'new-password' : 'current-password'} placeholder="8자 이상" required /></label>
         {LEGAL_READY && <div className="fold" data-open={up} aria-hidden={!up}><div><TermsChecks age={age} terms={terms} onAge={setAge} onTerms={setTerms} disabled={!up} /></div></div>}
         <p className="auth-err" role="alert">{err}</p>
-        {note && <p className="soc-note" role="status">{note}</p>}
+        {note && <p ref={noteRef} className="soc-note" role="status">{note}</p>}
         <button type="submit" className="btn-fill btn-block" disabled={busy || !supabaseReady}><span key={mode} className="swap-in">{up ? '가입하고 시작하기' : '로그인'}</span></button>
         {!up && (
           <p className="find-links">
