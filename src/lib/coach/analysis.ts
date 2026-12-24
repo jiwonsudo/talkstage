@@ -155,6 +155,18 @@ const JOSA = /(으로서|으로써|에서는|에게서|이라는|라는|으로|�
 function keyTokens(text: string | undefined) {
   return [...new Set(String(text || '').split(/\s+/).map(stripTok).map((w) => w.replace(JOSA, '')).filter((w) => w.length >= 2))].slice(0, 8);
 }
+// 숫자 근거: "기억"의 억, "프로젝트"의 프로, "배경"의 배를 숫자로 세지 않게 앞에 수가 붙은 것만 세요.
+const NUM = /\d+(?:[.,]\d+)*|(?:두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?(?:배|명|건|달|개월)(?![경우송치])|[일이삼사오육칠팔구십백천]+\s?(?:퍼센트|프로(?![젝그세모토필덕])|억|만\s?(?:명|원|건)|분기)|[일이삼사오육칠팔구십백천만]{2,}\s?(?:명|건|년|개월|원)/g;
+// 면접은 "저는"만으로 결론으로 치지 않고, 내세우는 말(강점·성과·지원 이유)이 나왔는지 봐요.
+const CLAIM = /결론|핵심은|한마디로|강점|자신 있|잘합니다|할 수 있|지원(?:한|하게 된) 이유|때문에 지원|(?:하는|만드는|아는|푸는) \S+입니다|되겠습니다|올렸|올린|늘렸|늘린|줄였|줄인|달성/;
+const FIRST = /결론|핵심은|핵심 메시지|요약하면|정리하면|한마디로|결과적으로|제안(?:드|합|하려)|요청(?:드|합)|말씀드리면/;
+const ASK = /부탁|요청|제안(?:드|합)|검토|연락|승인|결정해|투자(?:해|를 (?:요청|부탁|받))|참여해|해\s?주(?:시|세|신)|함께\s?(?:해|하|가|만들)|도와\s?주|만나|시작해\s?(?:보|주)|건배|기회를/;
+const STAR: [string, RegExp][] = [
+  ['상황', /당시|그때|상황|처음에|(?:학년|인턴|동아리|회사|프로젝트|캠페인|팀)\S*\s?(?:때|에서)/],
+  ['과제', /목표|과제|맡(?:은|아|았|게)|역할|문제(?:는|가|를|였|점)/],
+  ['행동', /직접|(?:제안|시도|개선|설계|분석|개발|진행|도입|정리|설득|조사)\S*(?:했|하고|해서|하여)|만들었|바꿨|바꾸었|찾아/],
+  ['결과', /결과|성과|달성|늘었|늘렸|줄었|줄였|올랐|올렸|\d+\s?(?:%|퍼센트|배|명|건)|(?:두|세|네)\s?배/],
+];
 const hasAny = (text: string, words: string[]) => words.some((w) => text.includes(w));
 
 // 고른 목표(최대 3개). 먼저 고른 목표일수록 가중치를 더 줍니다.
@@ -200,18 +212,16 @@ export function contentAnalysis(finals: FinalText[], purpose: Purpose, setup: Se
         `핵심어 ${Math.round(coverage * 100)}% 언급 · ${mentions}번 등장 · 시작부 ${inOpen ? '있음' : '없음'} · 마무리 ${inClose ? '있음' : '없음'}`,
         '핵심 메시지 한 문장을 처음 30초 안에 한 번, 마무리에서 한 번 더 그대로 말하세요.', ['anderson2016']);
     } else if (id === 'conclusionFirst') {
-      const markers = ['결론', '핵심', '요약하면', '말씀드리면', '제안', '요청', '결과적으로', '정리하면', '한마디로', '저는'];
-      const pass = hasAny(opening, markers) || (tokens.length > 0 && hit(opening));
+      const pass = (purpose.id === 'interview' ? CLAIM : FIRST).test(opening) || (tokens.length > 0 && hit(opening));
       add(id, CHECK_LABEL[id], pass, pass ? '시작부에 결론이나 입장이 나왔어요.' : `처음 ${Math.round(openEnd)}초 동안 결론이나 입장이 드러나지 않았어요.`,
         '첫 문장을 “결론부터 말씀드리면 ~입니다”로 시작해 보세요.', purpose.id === 'interview' ? ['minto', 'star'] : ['minto']);
     } else if (id === 'numbers') {
-      const nums = (full.match(/\d+(?:[.,]\d+)?/g) || []).length + (full.match(/(퍼센트|프로|억|만 명|천만|배|개월|분기)/g) || []).length;
+      const nums = (full.match(NUM) || []).length;
       const needN = Math.max(2, Math.round(dur / 60));
       add(id, CHECK_LABEL[id], nums >= needN, `구체적인 숫자 표현 ${nums}번 (권장 ${needN}번 이상)`,
         '주장마다 근거 숫자를 하나씩 붙이세요. 예: “전환율이 3배 올랐습니다”.', purpose.id === 'ir' ? ['kawasaki', 'duarte2010'] : ['minto']);
     } else if (id === 'cta') {
-      const words = ['부탁', '요청', '제안', '함께', '검토', '연락', '결정', '승인', '투자', '참여', '시작해', '해 주시', '해주시', '도와', '만나'];
-      const pass = hasAny(closing, words);
+      const pass = ASK.test(closing);
       add(id, CHECK_LABEL[id], pass, pass ? '마무리에 구체적인 요청이 있었어요.' : '마무리에서 청중에게 무엇을 해 달라는 요청이 들리지 않았어요.',
         `원하는 결과(“${outcome.label}”)에 맞게, 마지막 문장에서 청중이 할 행동을 직접 요청하세요.`, ['duarte2010']);
     } else if (id === 'questions') {
@@ -224,14 +234,8 @@ export function contentAnalysis(finals: FinalText[], purpose: Purpose, setup: Se
       add(id, CHECK_LABEL[id], pass, pass ? '마무리에서 내용을 다시 정리했어요.' : '마무리에서 핵심을 다시 정리하는 부분이 없었어요.',
         '끝나기 전에 “오늘 말씀드린 내용은 세 가지입니다”로 다시 정리하세요.', ['mayer', 'anderson2016']);
     } else if (id === 'star') {
-      const groups = [
-        ['당시', '상황', '때', '처음에'],
-        ['목표', '과제', '맡', '역할', '문제'],
-        ['했습니다', '진행', '시도', '개선', '만들', '제안했'],
-        ['결과', '성과', '달성', '늘', '줄', '퍼센트', '%', '배'],
-      ];
-      const found = groups.filter((g) => hasAny(full, g)).length;
-      add(id, CHECK_LABEL[id], found >= 3, `상황·과제·행동·결과 중 ${found}가지 요소가 들렸어요.`,
+      const none = STAR.filter(([, re]) => !re.test(full)).map(([k]) => k);
+      add(id, CHECK_LABEL[id], none.length <= 1, none.length ? `${none.join('·')} 부분이 들리지 않았어요.` : '상황·과제·행동·결과가 모두 들렸어요.',
         '경험을 말할 때 “상황 → 맡은 과제 → 내가 한 행동 → 숫자로 된 결과” 순서로 말하세요.', ['star']);
     } else if (id === 'contrast') {
       const now = hasAny(full, ['지금', '현재', '기존', '문제', '불편', '어려움']);
@@ -363,7 +367,8 @@ export function analyze({ audio, vision, transcript, calib, purpose, setup, dura
   //    입을 다문 채 웅얼거리면 300~600Hz 에 머물러요. 말한 프레임의 위쪽 10%(p90)로 판단해요.
   const finals = transcript?.finals || [];
   const syllTotalT = sum(finals.map((f) => syllables(f.text)));
-  const sttRan = !!transcript && !transcript.error && setup.source !== 'file';
+  // 또렷함 기준값은 Chrome 받아쓰기로 맞춘 거라, 서버 인식일 때는 소리 밝기로 봐요.
+  const sttRan = !!transcript && !transcript.error && transcript.via !== 'server' && setup.source !== 'file';
   const clarityRatio = sttRan && speechTime >= 10 ? syllTotalT / speechTime : null;
   const fcAt = (i: number) => (voiced[i] && audio[i].fc ? audio[i].fc! : null);
   const fcVoiced = audio.map((_, i) => fcAt(i)).filter((v): v is number => v != null);
@@ -514,7 +519,7 @@ export function analyze({ audio, vision, transcript, calib, purpose, setup, dura
   const poseFrames = V.filter((f) => f.pose).length;
   const faceOK = V.length > 0 && faceFrames / V.length >= 0.4;
   const poseOK = V.length > 0 && poseFrames / V.length >= 0.4;
-  if (setup.source === 'file') limits.push('올린 영상 파일은 받아쓰기를 할 수 없어서 군더더기 말·내용 구조는 분석하지 않았고, 말 빠르기는 소리로 추정했어요. 영상 처음 3초를 기준 자세·주변 소음으로 썼어요.');
+  if (setup.source === 'file') limits.push((finals.length ? '' : '받아쓴 말이 없어서 군더더기 말·내용 구조는 분석하지 않았고, 말 빠르기는 소리로 추정했어요. ') + '영상 처음 3초를 기준 자세·주변 소음으로 썼어요.');
   if (setup.mode === 'voice') limits.push('음성만 리허설이라 시선·자세·제스처·보여 주기는 분석하지 않고, 목소리와 내용 항목으로만 점수를 냈어요.');
   else if (!V.length) limits.push('영상 분석 모델을 쓰지 못해 시선·자세·제스처는 분석하지 않았어요.');
   else {

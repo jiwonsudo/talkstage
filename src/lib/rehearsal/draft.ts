@@ -112,6 +112,7 @@ export function toSetup(d: Draft): Setup {
     aid: aidOf(d.purposeId, d.aid),
     keyMessage: d.key.trim(),
     outcomeText: '',
+    script: d.hasScript === 'yes' ? d.script.trim() : '',
     profile: profileFrom(d.worry),
     mode: d.mode === 'voice' ? 'voice' : 'full',
   };

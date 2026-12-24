@@ -4,6 +4,7 @@ import { useRouter } from '@/lib/nav';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
 import { useAsk } from '@/components/ui/Confirm';
+import { clearReports } from '@/lib/data/reportStore';
 import { changePassword, deleteAccount, updateName } from '@/lib/data/profile';
 
 const val = (f: HTMLFormElement, n: string) => String(new FormData(f).get(n) ?? '');
@@ -30,7 +31,7 @@ export default function Account() {
         { name: 'phrase', label: <>확인을 위해 <b>{DELETE_PHRASE}</b>를 입력해 주세요</>, placeholder: DELETE_PHRASE, match: DELETE_PHRASE },
         ...(pw ? [{ name: 'password', label: '비밀번호', type: 'password' as const, autoComplete: 'current-password' }] : []),
       ],
-      check: async (v) => { await deleteAccount(user.email, pw ? v.password : null); return null; },
+      check: async (v) => { await deleteAccount(user.email, pw ? v.password : null); await clearReports(user.id); return null; },
     });
     if (!done) return;
     toast('계정을 삭제했어요.');

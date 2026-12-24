@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSupabase } from '@/lib/supabase/server';
 import { getAdminSupabase } from '@/lib/supabase/admin';
-import { billingSecret, issueBillingKey, payPlan } from '@/lib/billing/server';
+import { PaymentPending, billingSecret, issueBillingKey, payPlan } from '@/lib/billing/server';
 
 type Body = { authKey?: unknown; customerKey?: unknown; plan?: unknown };
 type Card = { customerKey: string; billingKey: string | null };
@@ -57,5 +57,5 @@ export async function POST(req: Request) {
       billingKey: card.billingKey, customerKey: card.customerKey, email: user.email ?? undefined,
     });
     return NextResponse.json(r);
-  } catch (e) { return fail((e as Error).message); }
+  } catch (e) { return fail((e as Error).message, e instanceof PaymentPending ? 409 : 400); }
 }

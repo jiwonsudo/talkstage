@@ -4,6 +4,9 @@ import { Picto } from '@/components/ui/Picto';
 import { outcomeWeight, pickOutcomes, REASON_TEXT, type Analysis } from '@/lib/coach/analysis';
 import { coachFor, EVIDENCE, NOT_USED, selfCompare, type Coaching } from '@/lib/coach/coach';
 import { download, fixDuration, makeThumbs, pickMime, seekTo } from '@/lib/coach/media';
+import { TalkCoach, ScriptCompare } from './TalkCoach';
+import { toSegments, type TalkCoach as TalkCoachResult } from '@/lib/coach/rehearsalCoach';
+import { matchScript } from '@/lib/coach/scriptMatch';
 import { drawTimeline, TL_HEIGHT, TL_HEIGHT_VOICE, timeAt } from '@/lib/coach/timeline';
 import type { CatResult, Check, Highlight, Setup } from '@/lib/coach/types';
 import type { Rehearsal } from '@/lib/data/types';
@@ -17,7 +20,11 @@ const BAR_DOMAIN: Partial<Record<CatId, [number, number]>> = { pace: [150, 450],
 
 export type ReportProps = {
   result: Analysis;
-  videoURL: string;
+  /** 녹화 파일. 보관함에서 다시 연 리포트는 영상이 없어서 null */
+  videoURL: string | null;
+  rehearsalId: string;
+  coach: TalkCoachResult | null;
+  onCoach: (c: TalkCoachResult) => void;
   setup: Setup;
   purpose: Purpose;
   /** 같은 상황·자세의 지난 리허설(최신이 마지막) */
@@ -56,7 +63,7 @@ function RangeBar({ c, purpose, posture }: { c: CatResult; purpose: Purpose; pos
 }
 
 /** 리포트: 요약, 우선순위, AI 하이라이트, 타임라인, 항목별 코칭, 내용 구조, 자기 인식 비교, 다음 리허설 */
-export function Report({ result: R, videoURL, setup, purpose, prev, history, onRetry, onEdit, onHome }: ReportProps) {
+export function Report({ result: R, videoURL, rehearsalId, coach, onCoach, setup, purpose, prev, history, onRetry, onEdit, onHome }: ReportProps) {
   const posture = setup.posture;
   /** 음성만 리허설: 영상 대신 녹음, 시선·자세·제스처·보여 주기 카드는 빼요 */
   const voice = setup.mode === 'voice';
@@ -69,7 +76,8 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
   const catList = Object.values(cats);
   const coached = useMemo(() => Object.fromEntries(catList.map((c) => [c.id, coachFor(c, purpose, setup)])) as Record<CatId, Coaching>, [catList, purpose, setup]);
   const nPri = anxious ? 2 : 3;
-  const priorities = catList.filter((c) => c.score != null && c.score < 80)
+  // 말한 내용 코칭을 받았으면 내용은 거기서 다뤄서, 여기는 전달만 골라요.
+  const priorities = catList.filter((c) => c.score != null && c.score < 80 && !(coach && c.id === 'content'))
     .sort((a, b) => (100 - b.score!) * weightOf(b.id) - (100 - a.score!) * weightOf(a.id)).slice(0, nPri);
   const self = selfCompare(setup.profile, cats);
   const delta = prev && R.overall != null && prev.overall != null ? R.overall - prev.overall : null;
@@ -88,7 +96,15 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
         : h.cat === 'filler' ? 'high'
           : h.cat === 'gaze' || h.cat === 'gesture' ? 'low'
             : h.cat === 'tone' ? (t.includes('단조') ? 'low' : c.dir) : c.dir;
+    // 그 구간의 문제와 다른 조언(예: 가리키지 않았는데 "흐름이 자연스러워요")이 붙지 않게 문제를 정해서 넘겨요.
+    if (t.includes('또렷하게')) return { headline: t, advice: '입을 크게 열고 단어 끝까지 또박또박 말하세요. 속도를 조금 늦추면 자음이 살아나요.', drill: '이 구간의 문장을 한 글자씩 끊어 두 번 읽고, 원래 속도로 한 번 더 말해 보세요.', evidence: [] };
     const extra = { ...c.extra };
+    if (h.cat === 'showing') {
+      extra.main = t.includes('핵심 순간') ? 'keys' : t.includes('가로질러') || t.includes('얼굴') ? 'form' : 'return';
+      extra.cross = t.includes('가로질러') ? 1 : 0;
+      extra.face = t.includes('얼굴') ? 1 : 0;
+    }
+    if (h.cat === 'gesture' && t.includes('원고')) extra.scriptHeld = 1;
     if (h.cat === 'pause' && t.includes('이어')) extra.longRuns = Math.max(1, extra.longRuns || 0);
     if (h.cat === 'pause' && t.includes('끊김')) extra.longRuns = 0;
     if (h.cat === 'tone' && t.includes('말끝')) { extra.fadeHigh = true; extra.fadeRatio = extra.fadeRatio ?? 0.3; }
@@ -110,14 +126,16 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
 
   const toReview = () => reviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const seek = (t: number) => {
-    const v = videoRef.current!;
+    const v = videoRef.current;
+    if (!v) return;
     clip.current = null; setBanner(null);
     v.currentTime = Math.max(0, t);
     v.play().catch(() => {});
     toReview();
   };
   const playClip = useCallback((h: Highlight, onEnd?: () => void) => {
-    const v = videoRef.current!;
+    const v = videoRef.current;
+    if (!v) return;
     clip.current = { t1: h.t1, onEnd };
     setBanner({ text: `${h.kind === 'strength' ? '잘한 순간' : '고칠 순간'} · ${h.title} (${fmtTime(h.t0)}–${fmtTime(h.t1)})`, cls: h.kind === 'strength' ? 'is-s' : 'is-w' });
     v.currentTime = h.t0;
@@ -160,7 +178,12 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
 
   // 타임라인 그리기와 재생 위치 따라가기
   useEffect(() => {
-    const v = videoRef.current!, cv = canvasRef.current!;
+    const v = videoRef.current, cv = canvasRef.current!;
+    if (!v) {
+      const still = () => drawTimeline(cv, R, purpose, 0, voice);
+      const ro = new ResizeObserver(still); ro.observe(cv); still();
+      return () => ro.disconnect();
+    }
     let raf = 0;
     const draw = () => drawTimeline(cv, R, purpose, v.currentTime, voice);
     const loop = () => { draw(); if (!v.paused) raf = requestAnimationFrame(loop); };
@@ -181,7 +204,7 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
   // 하이라이트 썸네일
   useEffect(() => {
     const all = [...strengths.map((h, i) => [`s${i}`, h] as const), ...weaknesses.map((h, i) => [`w${i}`, h] as const)];
-    if (!all.length || voice) return; // 녹음만 있으면 썸네일이 없어요
+    if (!all.length || voice || !videoURL) return; // 녹음만 있으면 썸네일이 없어요
     let live = true;
     makeThumbs(videoURL, all.map(([, h]) => (h.t0 + h.t1) / 2))
       .then((urls) => { if (live) setThumbs(Object.fromEntries(all.map(([k], n) => [k, urls[n]]))); })
@@ -195,7 +218,17 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
     ...checks.filter((k) => k.pass === false).flatMap((k) => k.evidence),
   ])].map((id) => EVIDENCE[id]).filter(Boolean);
 
-  const TChip = ({ t }: { t: number }) => <button className="tchip" type="button" onClick={() => seek(t)}>{fmtTime(t)}</button>;
+  const match = useMemo(() => (setup.script ? matchScript(setup.script, R.finals) : null), [setup.script, R.finals]);
+  const talkReq = {
+    rehearsalId, segments: toSegments(R.finals), script: setup.script ?? '', purposeId: purpose.id, purposeName: setup.purposeName ?? '',
+    topic: setup.topic ?? '', keyMessage: setup.keyMessage ?? '', outcome: setup.outcomeText || outcome, targetSec: setup.targetSec, durationSec: R.dur,
+    aid: setup.aid ?? '', posture, prevGoal: setup.goal ?? '',
+    measured: catList.filter((c) => c.score != null && c.id !== 'content').map((c) => `${c.label}: ${coached[c.id].headline}`),
+    missed: match?.rows.filter((r) => r.status === 'missed').map((r) => r.text) ?? [],
+  };
+  const seekFn = videoURL ? seek : null;
+
+  const TChip = ({ t }: { t: number }) => !videoURL ? <span className="tchip is-off">{fmtTime(t)}</span> : <button className="tchip" type="button" onClick={() => seek(t)}>{fmtTime(t)}</button>;
 
   const HlCard = ({ h, k }: { h: Highlight; k: string }) => {
     const isW = h.kind === 'weakness';
@@ -203,19 +236,19 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
     const play = () => { toReview(); playClip(h); };
     return (
       <article className={`hl ${isW ? 'hl-w' : 'hl-s'}`}>
-        <button className={`hl-thumb${voice ? ' is-audio' : ''}`} type="button" onClick={play} aria-label={`${h.title} 구간 재생`}>
+        {videoURL && <button className={`hl-thumb${voice ? ' is-audio' : ''}`} type="button" onClick={play} aria-label={`${h.title} 구간 재생`}>
           <span className="thumb-img" style={thumbs[k] ? { backgroundImage: `url(${thumbs[k]})` } : undefined} />
           <span className="hl-time">{fmtTime(h.t0)} – {fmtTime(h.t1)}</span><span className="hl-play">▶</span>
-        </button>
+        </button>}
         <div className="hl-body">
-          <span className="hl-tag">{isW ? '고칠 순간' : '잘한 순간'} · {CAT_LABEL[h.cat as CatId] ?? ''}</span>
+          <span className="hl-tag">{isW ? '고칠 순간' : '잘한 순간'} · {CAT_LABEL[h.cat as CatId] ?? ''}{!videoURL && ` · ${fmtTime(h.t0)}`}</span>
           <h4>{h.title}</h4>
           <p>{isW ? h.reasons[0] : h.reasons.join(' · ')}</p>
           {isW && co && <><p className="hl-fix"><b>이렇게 고쳐 보세요</b> {co.advice}</p><EvidenceList ids={co.evidence} /></>}
-          <div className="hl-actions">
+          {videoURL && <div className="hl-actions">
             <button type="button" className="btn-ghost sm" onClick={play}>재생</button>
             {!voice && <button type="button" className="btn-ghost sm" disabled={saving !== null} onClick={() => saveClip(h, k)}>{saving === k ? '구간 재생하며 저장 중…' : '클립 저장'}</button>}
-          </div>
+          </div>}
         </div>
       </article>
     );
@@ -235,7 +268,7 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
   );
   const priSection = (
     <section className="r-sec">
-      <h2>가장 먼저 고칠 {nPri}가지</h2>
+      <h2>{coach ? '전달에서 먼저' : '가장 먼저'} 고칠 {Math.max(1, priorities.length)}가지</h2>
       {!anxious && <p className="sec-lead">{setup.purposeName ? `${setup.purposeName}(${purpose.label})` : purpose.label} 기준과 원하는 결과({outcome})에 맞춰 점수 손실이 큰 순서로 골랐어요.</p>}
       <div className="pri-list">
         {priorities.length ? priorities.map((c, k) => {
@@ -288,12 +321,15 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
           <Picto name={purpose.id} />
         </section>
 
+        <TalkCoach coach={coach} finals={R.finals} req={talkReq} seek={seekFn} onCoach={onCoach} />
+        {match && <ScriptCompare m={match} seek={seekFn} />}
+
         {!anxious && priSection}
 
         <section className="r-sec">
           <div className="sec-head">
             <div><h2>AI 하이라이트</h2><p className="sec-lead">{voice ? '녹음' : '녹화'}에서 잘한 순간과 고칠 순간을 자동으로 잘라냈어요.</p></div>
-            <button type="button" className="btn" disabled={!(strengths.length + weaknesses.length)} onClick={playReel}>하이라이트 이어서 보기</button>
+            {videoURL && <button type="button" className="btn" disabled={!(strengths.length + weaknesses.length)} onClick={playReel}>하이라이트 이어서 보기</button>}
           </div>
           {anxious ? <>{strengthsSection}{weakSection}</> : <>{weakSection}{strengthsSection}</>}
         </section>
@@ -301,20 +337,20 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
         {anxious && priSection}
 
         <section className="r-sec" ref={reviewRef}>
-          <h2>{voice ? '전체 녹음과 타임라인' : '전체 영상과 타임라인'}</h2>
-          <p className="sec-lead">{voice ? '타임라인이나 시각을 누르면 그 부분부터 들려 드려요.' : '청중에게 보이는 방향(좌우 반전 없음)으로 재생돼요. 타임라인이나 시각을 누르면 그 장면으로 이동해요.'}</p>
+          <h2>{!videoURL ? '타임라인' : voice ? '전체 녹음과 타임라인' : '전체 영상과 타임라인'}</h2>
+          <p className="sec-lead">{!videoURL ? '영상은 저장하지 않아서 다시 연 리포트에서는 볼 수 없어요.' : voice ? '타임라인이나 시각을 누르면 그 부분부터 들려 드려요.' : '청중에게 보이는 방향(좌우 반전 없음)으로 재생돼요. 타임라인이나 시각을 누르면 그 장면으로 이동해요.'}</p>
           <div className="review">
             <div className="player-col">
-              <div className={`player${voice ? ' is-audio' : ''}`}>
+              {videoURL && <div className={`player${voice ? ' is-audio' : ''}`}>
                 {voice
                   ? <audio ref={videoRef as unknown as React.RefObject<HTMLAudioElement>} controls src={videoURL} hidden={playErr} onError={() => setPlayErr(true)} />
                   : <video ref={videoRef} controls playsInline src={videoURL} hidden={playErr} onError={() => setPlayErr(true)} />}
                 {playErr && <p className="player-err">이 기기에서 {voice ? '녹음' : '녹화'} 파일을 재생하지 못했어요. 분석 결과는 그대로이고, 아래 {voice ? '전체 녹음 파일 저장' : '전체 녹화 파일 저장'}으로 받아서 볼 수 있어요.</p>}
                 {banner && <div className={`clip-banner ${banner.cls}`}>{banner.text}</div>}
-              </div>
+              </div>}
               <div className="tl-wrap">
                 <canvas ref={canvasRef} className={`tl-canvas${voice ? " is-voice" : ""}`} height={voice ? TL_HEIGHT_VOICE : TL_HEIGHT} aria-label={voice ? '발화, 속도 타임라인' : '발화, 속도, 시선, 자세, 제스처 타임라인'}
-                  onClick={(e) => { const t = timeAt(e.currentTarget, e.clientX, R.dur); if (t >= 0 && t <= R.dur) { clip.current = null; setBanner(null); videoRef.current!.currentTime = t; } }} />
+                  onClick={(e) => { const t = timeAt(e.currentTarget, e.clientX, R.dur); if (videoRef.current && t >= 0 && t <= R.dur) { clip.current = null; setBanner(null); videoRef.current.currentTime = t; } }} />
               </div>
               <div className="tl-legend"><span><i className="lg lg-voice" />말한 구간</span><span><i className="lg lg-band" />목표 속도</span><span><i className="lg lg-good" />좋음</span><span><i className="lg lg-bad" />문제</span><span><i className="lg lg-filler" />군더더기 말</span></div>
             </div>
@@ -323,7 +359,7 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
               <ol className="issues">
                 {R.issues.length ? R.issues.map((i) => (
                   <li key={i.id} className={`sev${i.sev}`}>
-                    <button type="button" onClick={() => seek(i.t0)}><span className="it">{fmtTime(i.t0)}</span><span className="ic">{CAT_LABEL[i.cat]}</span><b>{i.title}</b><span className="id">{i.detail}</span></button>
+                    <button type="button" disabled={!videoURL} onClick={() => seek(i.t0)}><span className="it">{fmtTime(i.t0)}</span><span className="ic">{CAT_LABEL[i.cat]}</span><b>{i.title}</b><span className="id">{i.detail}</span></button>
                   </li>
                 )) : <li className="muted">눈에 띄는 문제 구간이 없었어요.</li>}
               </ol>
@@ -413,9 +449,9 @@ export function Report({ result: R, videoURL, setup, purpose, prev, history, onR
           </div>
           <div className="next-actions">
             <button type="button" className="btn" onClick={() => onRetry(focus)}>{voice ? '같은 설정으로 다시 녹음' : '같은 설정으로 다시 녹화'}</button>
-            <button type="button" className="btn-ghost" onClick={() => onEdit(focus)}>발표 설정 바꾸기</button>
-            <button type="button" className="btn-ghost" onClick={() => fetch(videoURL).then((r) => r.blob()).then((b) => download(b, `리허설_${purpose.label}_${new Date().toISOString().slice(0, 10)}.${b.type.includes('mp4') ? (voice ? 'm4a' : 'mp4') : 'webm'}`))}>{voice ? '전체 녹음 파일 저장' : '전체 녹화 파일 저장'}</button>
-            <button type="button" className="btn-ghost" onClick={onHome}>홈으로</button>
+            {videoURL && <><button type="button" className="btn-ghost" onClick={() => onEdit(focus)}>발표 설정 바꾸기</button>
+            <button type="button" className="btn-ghost" onClick={() => fetch(videoURL).then((r) => r.blob()).then((b) => download(b, `리허설_${purpose.label}_${new Date().toISOString().slice(0, 10)}.${b.type.includes('mp4') ? (voice ? 'm4a' : 'mp4') : 'webm'}`))}>{voice ? '전체 녹음 파일 저장' : '전체 녹화 파일 저장'}</button></>}
+            <button type="button" className="btn-ghost" onClick={onHome}>{videoURL ? '홈으로' : '발표 기록으로'}</button>
           </div>
           {history.length > 0 && (
             <div className="hist"><h3>같은 상황 리허설 기록</h3>

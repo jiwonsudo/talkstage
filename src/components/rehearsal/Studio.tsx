@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MIN_REHEARSAL_SEC, analyze, buildCalibration, classifyFrame, type Analysis, type Calibration } from '@/lib/coach/analysis';
-import { AudioMeter, Transcriber, framesFromRecording, isIOS } from '@/lib/coach/audio';
+import { AudioMeter, Transcriber, framesFromRecording } from '@/lib/coach/audio';
+import { liveSttOk, serverSttReady, transcribeRecording } from '@/lib/coach/serverStt';
 import { detect, drawOverlay, extractFeatures, loadVision, type VisionFrame, type VisionModels, pickPerson, resetPerson, type VisionResult } from '@/lib/coach/vision';
 import type { RecordMode, Setup } from '@/lib/coach/types';
 import { pickAudioMime, pickMime } from '@/lib/coach/media';
@@ -79,7 +80,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   const [error, setError] = useState('');
   const [cutSec, setCutSec] = useState(0); // 끊긴 녹화 길이(초)
   const [prefs] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(PREFS) ?? '{}') as { stt?: unknown; cues?: unknown }; } catch { return {}; }
+    try { return JSON.parse(localStorage.getItem(PREFS) ?? '{}') as { stt?: unknown; cues?: unknown; sttServer?: unknown }; } catch { return {}; }
   });
   // 폰은 앞(셀카)·뒤 카메라를 바꿀 수 있어요. 녹화 전(idle)에만 바꿔요(녹화 중에 바꾸면 녹화 파일이 끊겨서).
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
@@ -87,9 +88,16 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   const [canFlip, setCanFlip] = useState(false);
   const [stt, setStt] = useState(typeof prefs.stt === 'boolean' ? prefs.stt : true);
   const [cues, setCues] = useState(typeof prefs.cues === 'boolean' ? prefs.cues : true);
-  // 아이폰 사파리는 받아쓰기(음성 인식)가 마이크를 가져가 녹화·음량 측정 소리가 끊겨요. 그래서 꺼 두고 말 빠르기는 소리로 재요.
-  const [ios] = useState(isIOS);
-  const sttOn = stt && !ios;
+  // 아이폰 사파리는 브라우저 받아쓰기가 마이크를 가져가 녹화 소리가 끊겨요. 그런 브라우저와 올린 영상은 끝난 뒤 서버로 받아써요.
+  // 음성이 밖으로 나가서 사용자가 직접 켜야만 보내요(기본 꺼짐, 고른 값은 기억해요).
+  const [live] = useState(liveSttOk);
+  const sttOn = stt && live;
+  const [sttServer, setSttServer] = useState(prefs.sttServer === true);
+  const [srvReady, setSrvReady] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const here = useRef(true); // 받아쓰는 동안 화면을 나가면 저장·크레딧 차감을 하지 않아요
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  useEffect(() => { let on = true; serverSttReady().then((ok) => { if (on) setSrvReady(ok); }); return () => { on = false; }; }, []);
   // 카메라 대신 영상 파일을 올려 분석할 수도 있어요(영상+음성일 때만). 파일 video 는 고를 때마다 새로 만들어요(소리를 한 번만 이을 수 있어서).
   const [source, setSource] = useState<Source>('camera');
   const srcRef = useRef<Source>('camera');
@@ -116,7 +124,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   });
   const setP = (ph: Phase) => { r.current.phase = ph; setPhase(ph); };
 
-  useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ stt, cues })); } catch { /* 무시 */ } }, [stt, cues]);
+  useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ stt, cues, sttServer })); } catch { /* 무시 */ } }, [stt, cues, sttServer]);
   const cuesRef = useRef(cues);
   useEffect(() => { cuesRef.current = cues; }, [cues]);
 
@@ -468,17 +476,18 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
     const drop = () => { if (!fromFile) URL.revokeObjectURL(videoURL); };
     try {
       const calib = st.calib;
-      const run = (audio: AudioFrames, cal = calib) => analyze({ audio, vision: st.frames, transcript, calib: cal, purpose: p, setup: used, durationSec: c.durationSec });
+      const run = (audio: AudioFrames, cal = calib, tx = transcript) => analyze({ audio, vision: st.frames, transcript: tx, calib: cal, purpose: p, setup: used, durationSec: c.durationSec });
       // 폰이 녹화 중에 실시간 오디오를 멈추면(iOS) 음량 기록이 비어서 '말소리가 없다'로 나왔어요.
       // 기록이 빠졌거나 말소리가 없다고 나오면, 녹화 파일의 소리로 다시 재서 분석해요.
+      let best: [AudioFrames, typeof calib] = [c.audio, calib];
       let result = run(c.audio);
       if (blob && (AudioMeter.coverage(c.audio, c.durationSec) < 0.8 || result.invalid)) {
         const re = await framesFromRecording(blob, calib.noiseDb + 8);
         if (re && AudioMeter.coverage(re, c.durationSec) >= 0.8) {
           const dbs = re.map((f) => f.db).sort((a, b) => a - b);
           const noiseDb = Math.min(-30, dbs[Math.floor(dbs.length * 0.1)] ?? -60); // 기준 소음도 파일 소리로
-          const r2 = run(re, { ...calib, noiseDb });
-          if (!r2.invalid || result.invalid) result = r2;
+          const cal2 = { ...calib, noiseDb }, r2 = run(re, cal2);
+          if (!r2.invalid || result.invalid) { result = r2; best = [re, cal2]; }
         }
       }
       if (result.invalid) {
@@ -488,11 +497,20 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
         setError(`${result.invalid} 크레딧은 쓰지 않았어요.`);
         return;
       }
+      // 리허설로 인정된 녹화만 보내요
+      if ((fromFile || !live) && sttServer && srvReady) {
+        setWriting(true);
+        const tx = await transcribeRecording(blob ?? await (await fetch(videoURL)).blob(), c.durationSec);
+        if (!here.current) { drop(); return; }
+        setWriting(false);
+        result = run(...best, tx);
+      }
       if (fromFile) handedRef.current = videoURL;
       onDone({ result, videoURL, durationSec: c.durationSec, setup: used });
     } catch (e) {
       console.error(e);
       drop();
+      setWriting(false);
       setP('idle');
       setError(fromFile ? '분석 중 오류가 났어요. 다시 시도해 주세요.' : '분석 중 오류가 났어요. 다시 녹화해 주세요.');
     }
@@ -698,7 +716,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
                 )}
               </div>
             )}
-            {phase === 'analyzing' && <div className="analyzing"><div className="spin" aria-hidden="true" /><p>{voice ? '녹음을 분석하고 하이라이트를 고르는 중…' : isFile ? '영상을 분석하고 하이라이트를 고르는 중…' : '녹화를 분석하고 하이라이트를 고르는 중…'}</p></div>}
+            {phase === 'analyzing' && <div className="analyzing"><div className="spin" aria-hidden="true" /><p>{writing ? '말한 내용을 받아쓰는 중… 녹화가 길면 1분 넘게 걸릴 수 있어요.' : voice ? '녹음을 분석하고 하이라이트를 고르는 중…' : isFile ? '영상을 분석하고 하이라이트를 고르는 중…' : '녹화를 분석하고 하이라이트를 고르는 중…'}</p></div>}
           </div>
           {/* 폰: 시간·목표·실시간 항목은 카메라 화면 밖(아래)에 둬서 화면을 가리지 않아요 */}
           {phase === 'rec' && <div className="hud-out">{hudBar}</div>}
@@ -725,16 +743,20 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
         <aside className="ready">
           <h2 className="ready-h">{draft.customPurpose?.name || p.label} · {voice ? '음성만' : isFile ? '영상 파일' : POSTURES[draft.posture].label}</h2>
           <ul className="group">{rows.map(([k, v]) => <li key={k} className="cell cell-kv"><span>{k}</span><b>{v}</b></li>)}</ul>
-          {isFile ? (
-            <p className="file-note">영상 파일은 받아쓰기를 할 수 없어서 군더더기 말·내용 구조는 빠지고, 말 빠르기는 소리로 추정해요. 영상 길이만큼 1배속으로 재생하며 분석해요.</p>
-          ) : <ul className="group">
-            <li className="cell cell-switch"><label><span className="cell-t"><b>음성 받아쓰기</b><small>말 빠르기·군더더기 말·내용 구조 분석. 음성이 Google 서버로 전송돼요.</small></span><input type="checkbox" className="switch" checked={sttOn} disabled={ios} onChange={(e) => setStt(e.target.checked)} /></label>{ios && <small className="stt-ios">아이폰에서는 받아쓰기가 녹화 소리를 끊어서 꺼 둬요. 말 빠르기는 소리로 재고, 군더더기 말·내용 구조는 빠져요.</small>}</li>
-            <li className="cell cell-switch"><label><span className="cell-t"><b>실시간 코칭 알림</b><small>녹화 중 “조금 천천히” 같은 알림을 띄워요.</small></span><input type="checkbox" className="switch" checked={cues} onChange={(e) => setCues(e.target.checked)} /></label></li>
-          </ul>}
+          {isFile && <p className="file-note">영상 길이만큼 1배속으로 재생하며 분석해요.{!srvReady && ' 지금은 영상 파일을 받아쓸 수 없어서 군더더기 말·내용 구조는 빠지고, 말 빠르기는 소리로 추정해요.'}</p>}
+          <ul className="group">
+            {live && !isFile ? (
+              <li className="cell cell-switch"><label><span className="cell-t"><b>음성 받아쓰기</b><small>말 빠르기·군더더기 말·내용 구조 분석. 음성이 Google 서버로 전송돼요.</small></span><input type="checkbox" className="switch" checked={stt} onChange={(e) => setStt(e.target.checked)} /></label></li>
+            ) : srvReady ? (
+              <li className="cell cell-switch"><label><span className="cell-t"><b>음성 받아쓰기</b><small>켜면 끝난 뒤 소리만 외부 음성 인식 서비스(ElevenLabs, 미국 회사)로 보내 글로 바꿔요. 영상은 보내지 않아요. 켜야 말한 내용 코칭과 군더더기 말·내용 구조를 볼 수 있어요.</small></span><input type="checkbox" className="switch" checked={sttServer} onChange={(e) => setSttServer(e.target.checked)} /></label></li>
+            ) : !isFile && <li className="cell"><small className="stt-ios">이 브라우저에서는 받아쓰기를 할 수 없어요. 말 빠르기는 소리로 재고, 군더더기 말·내용 구조는 빠져요.</small></li>}
+            {!isFile && (<li className="cell cell-switch"><label><span className="cell-t"><b>실시간 코칭 알림</b><small>녹화 중 “조금 천천히” 같은 알림을 띄워요.</small></span><input type="checkbox" className="switch" checked={cues} onChange={(e) => setCues(e.target.checked)} /></label></li>)}
+          </ul>
           <div className="tips">
             <p className="group-h">준비 팁</p>
             <ul className="tip-list">{voice ? <li>마이크와 입 사이를 한 뼘 정도로 두고, 조용한 곳에서 실제 발표하듯 소리 내어 말해 주세요.</li> : <li>{POSTURES[draft.posture].framing}</li>}{(voice ? p.tips.filter((t) => !VISUAL_TIP.test(t)) : p.tips).map((t) => <li key={t}>{t}</li>)}</ul>
           </div>
+          {setup.goal && <p className="focus-note">이번 목표 <b>{setup.goal}</b></p>}
           {setup.focus && (
             <p className="focus-note">집중 항목 <b>{CAT_LABEL[setup.focus]}</b> · 실시간 알림은 이 항목에만 떠요. <button type="button" className="btn-link" onClick={onFocusClear}>해제</button></p>
           )}

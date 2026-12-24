@@ -4,7 +4,8 @@
 export type AudioFrame = { t: number; db: number; pitch: number; fc?: number };
 export type FinalText = { t0: number; t: number; text: string };
 export type SyllEvent = { t: number; n: number };
-export type TranscriptResult = { finals: FinalText[]; events: SyllEvent[]; error: string | null };
+/** via: 'server' = 서버 음성 인식(serverStt), 없으면 브라우저 받아쓰기 */
+export type TranscriptResult = { finals: FinalText[]; events: SyllEvent[]; error: string | null; via?: 'server' };
 
 // Web Speech API 는 아직 TS 기본 타입에 없어서 쓰는 만큼만 적어 둬요.
 type SRResult = { isFinal: boolean; 0: { transcript: string } };

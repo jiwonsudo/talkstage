@@ -12,7 +12,7 @@ import { AID_OPTS, aidOf, audienceOf, deliveryOf, isShowing, type AidId } from '
 import type { CoachReq, ScriptBrief, ScriptCoach } from './scriptCoach';
 
 // 목적마다 좋은 대본의 기준이 정반대라서 따로 적어요(scenarios.ts 의 상황과 같은 id).
-const LENS: Record<string, string> = {
+export const LENS: Record<string, string> = {
   interview: '면접 답변. 첫 문장에 결론(지원 동기·강점), 경험은 상황-행동-결과로 짧게, 숫자로 된 성과, 직무·회사와의 연결. 장황한 배경 설명·겸손한 얼버무림은 감점. 앉아서 말하고 손짓은 작게, 면접관 여러 명에게 시선을 나눠요.',
   ir: 'IR 피칭. 문제-해결-시장-성과 지표-팀-요청(투자 금액·다음 미팅) 순서, 숫자의 구체성, 한 문장으로 기억될 차별점. 트랙션 숫자·제품 화면은 직접 가리키거나 들어 보이며 강조해야 하고, 그 순간 화면을 보는 건 감점이 아니에요.',
   report: '업무 보고. 결론부터, 근거 2~3개, 요청·결정 사항이 명확한지. 결정권자가 1분 안에 판단할 수 있어야 함. 자료는 결론 숫자 하나만 짚고 바로 결정권자를 봐요.',
@@ -84,14 +84,15 @@ const SYSTEM_BASE = `당신은 한국어 발표 리허설 코치예요. 사용�
 - 말투는 부드러운 존댓말(~해요).`;
 
 export class HarnessError extends Error {
-  constructor(message: string, public status: number) { super(message); }
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
 }
 
-function textOf(res: { content: { type: string; text?: string }[] }) {
+export function textOf(res: { content: { type: string; text?: string }[] }) {
   return res.content.map((c) => (c.type === 'text' ? c.text ?? '' : '')).join('');
 }
-function check(res: { stop_reason: string | null }) {
-  if (res.stop_reason === 'refusal') throw new HarnessError('이 대본은 AI 코칭을 할 수 없어요.', 422);
+export function check(res: { stop_reason: string | null }) {
+  if (res.stop_reason === 'refusal') throw new HarnessError('이 내용은 AI 코칭을 할 수 없어요.', 422);
   if (res.stop_reason === 'max_tokens') throw new HarnessError('코칭이 너무 길어져서 끊겼어요. 다시 시도해 주세요.', 502);
 }
 

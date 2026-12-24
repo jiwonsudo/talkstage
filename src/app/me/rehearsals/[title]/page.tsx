@@ -1,7 +1,10 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { useRouter } from '@/lib/nav';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { listReports } from '@/lib/data/reportStore';
 import { listRehearsals, deleteRehearsal, deleteRehearsals } from '@/lib/data/rehearsals';
 import { DELETE_BODY, titleOf } from '@/lib/data/groups';
 import type { Rehearsal } from '@/lib/data/types';
@@ -23,6 +26,15 @@ export default function Practice() {
   const toast = useToast();
   const confirm = useConfirm();
   const [all, setAll] = useState<Rehearsal[] | null>(null);
+  // 이 기기에 남아 있는 리포트만 다시 열 수 있어요
+  const uid = useAuth().user?.id;
+  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!uid) return;
+    let live = true;
+    listReports(uid).then((r) => { if (live) setSaved(new Set(r.map((x) => x.id))); });
+    return () => { live = false; };
+  }, [uid]);
 
   useEffect(() => {
     listRehearsals().then(setAll).catch(() => { setAll([]); toast('기록을 불러오지 못했어요.'); });
@@ -143,6 +155,7 @@ export default function Practice() {
               return (
                 <RehearsalCell key={h.id} h={h} label={`${n}회차`}>
                   <span className="hub-act">
+                    {saved.has(h.id) && <Link className="rep-link" href={`/me/report/${h.id}`} aria-label={`${n}회차 리포트 보기`}>리포트 보기</Link>}
                     <button type="button" className="hub-del" aria-label={`${n}회차 기록 삭제`} onClick={() => remove(h, n)}>삭제</button>
                   </span>
                 </RehearsalCell>

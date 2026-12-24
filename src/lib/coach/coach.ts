@@ -125,7 +125,7 @@ export const EVIDENCE: Record<string, Evidence> = {
   },
   touchturntalk: {
     type: 'practitioner',
-    cite: '“Touch–Turn–Talk” 발표 기법 · 프레젠테이션 코칭 실무',
+    cite: '“Touch–Turn–Talk” 발표 기법 · 발표 코칭 실무',
     title: '가리키고, 돌아서고, 말하기',
     claim: '화면을 가리킨 뒤(Touch) 청중 쪽으로 몸을 돌리고(Turn) 그다음에 말하라는(Talk) 실무 기법입니다. 화면을 보며 말하면 목소리와 시선이 청중에게서 멀어집니다.',
   },
@@ -393,7 +393,7 @@ export function coachFor(c: CatResult, purpose: Purpose, setup: Setup): Coaching
       if (!out.evidence.length) out.evidence = ['anderson2016', 'minto'];
       if (failed.length) {
         out.headline = `내용 구조에서 ${failed.length}가지를 보완하면 좋아요`;
-        out.advice = failed.map((k) => k.fix).join(' ');
+        out.advice = failed.slice(0, 2).map((k) => k.fix).join(' ') + (failed.length > 2 ? ' 나머지는 아래 내용 구조에서 확인해 보세요.' : '');
         out.drill = '발표를 “핵심 메시지 → 근거 3개 → 핵심 메시지 반복 → 요청” 순서로 한 장에 요약해 보세요.';
       } else {
         out.headline = '내용 구조가 탄탄해요';

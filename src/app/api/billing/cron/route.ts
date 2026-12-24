@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminSupabase } from '@/lib/supabase/admin';
-import { billingSecret, payPlan } from '@/lib/billing/server';
+import { PaymentPending, billingSecret, payPlan, settleOpen } from '@/lib/billing/server';
 
 type Due = { userId: string; status: 'active' | 'past_due' | 'canceled'; plan: string; customerKey: string | null; billingKey: string | null };
 
@@ -19,9 +19,11 @@ export async function GET(req: Request) {
   const admin = getAdminSupabase();
   if (!admin || !billingSecret()) return NextResponse.json({ error: 'not configured' }, { status: 501 });
 
+  // 결과를 모르고 남은 결제부터 확인해요(결제된 사람을 끝내거나 또 결제하지 않게)
+  try { await settleOpen(admin, null); } catch (e) { return NextResponse.json({ error: (e as Error).message }, { status: 500 }); }
   const { data, error } = await admin.rpc('sub_due');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const out = { renewed: 0, failed: 0, ended: 0 };
+  const out = { renewed: 0, failed: 0, pending: 0, ended: 0 };
   for (const d of (data ?? []) as Due[]) {
     if (d.status === 'canceled' || !d.billingKey || !d.customerKey) {
       await admin.rpc('sub_expire', { p_uid: d.userId });
@@ -33,7 +35,7 @@ export async function GET(req: Request) {
       out.renewed++;
     } catch (e) {
       console.error('renew failed', d.userId, (e as Error).message);
-      out.failed++;
+      if (e instanceof PaymentPending) out.pending++; else out.failed++;
     }
   }
   return NextResponse.json(out);

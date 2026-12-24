@@ -4,6 +4,7 @@
 import { getServerSupabase } from '@/lib/supabase/server';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import type { CoachStatus } from './scriptCoach';
+import type { TalkAccess } from './rehearsalCoach';
 
 export const coachMode = (): 'promo' | 'credits' | 'off' => {
   const m = (process.env.AI_COACH_MODE ?? 'promo').trim();
@@ -36,4 +37,13 @@ export async function coachStatus(uid: string, supabase: NonNullable<Awaited<Ret
   const { data: cr } = await supabase.rpc('credits_left');
   const left = cr && typeof (cr as { left?: number }).left === 'number' ? (cr as { left: number }).left : null;
   return { mode: 'credits', paid, left };
+}
+
+/** 말한 내용 AI 코칭: 유료 요금제의 리허설에 포함돼요(크레딧을 더 쓰지 않음). 프로모션 코드와는 상관없어요. */
+export async function talkAccess(uid: string, supabase: NonNullable<Awaited<ReturnType<typeof getServerSupabase>>>): Promise<TalkAccess> {
+  if (!process.env.ANTHROPIC_API_KEY || !getAdminSupabase()) return { state: 'off', reason: '서버에 AI 코칭 설정이 없어요.' };
+  if (coachMode() === 'off') return { state: 'off', reason: 'AI 코칭을 잠시 쉬고 있어요.' };
+  const { data } = await supabase.from('profiles').select('plan').eq('id', uid).single();
+  const plan = (data as { plan?: string } | null)?.plan;
+  return plan === 'Spotlight' || plan === 'Headliner' ? { state: 'ok' } : { state: 'plan' };
 }

@@ -13,6 +13,8 @@ import { CreditDialog } from './CreditDialog';
 import { clearText, loadDraft, purposeOf, saveDraft, toSetup, withPurpose, type Draft } from '@/lib/rehearsal/draft';
 import { PURPOSE_BY_ID, type CatId, type PostureId } from '@/lib/scenarios';
 import { Report } from './Report';
+import { KEEP_FREE, KEEP_PAID, lastGoal, saveCoach, saveReport } from '@/lib/data/reportStore';
+import type { TalkCoach } from '@/lib/coach/rehearsalCoach';
 import { ScriptCheck } from './ScriptCheck';
 import { useToast } from '@/components/ui/Toast';
 import { Studio, type StudioResult } from './Studio';
@@ -34,7 +36,7 @@ const pushView = (step: number, view: 'wizard' | 'script' = 'wizard') => {
 };
 
 /**
- * 새 리허설: 설정 마법사 → (대본 점검) → 녹화 → 리포트. 리포트는 Supabase 에 점수만 저장해요(영상은 이 기기에만 있어요).
+ * 새 리허설: 설정 마법사 → (대본 점검) → 녹화 → 리포트. Supabase 에는 점수만, 리포트 전체는 이 기기(reportStore)에 저장해요.
  * 크레딧은 "종료하고 분석" 뒤 서버(record_rehearsal)가 확인·차감하고, 저장이 성공해야 리포트를 보여 줘요.
  * 크레딧을 확인할 수 없거나 모자라면 녹화 화면에 들어가지 못해요.
  * 설정은 로그인 없이 고를 수 있고, 마지막 단계(대본 분석·녹화 준비)에서 로그인해요. 로그인 뒤 고른 설정 그대로 이어가요.
@@ -81,9 +83,11 @@ export function RehearsalFlow() {
   const [focus, setFocus] = useState<CatId | null>(null);
   const [autoStart, setAutoStart] = useState(false);
   const [run, setRun] = useState(0); // 다시 녹화할 때 Studio 를 새로 마운트하려고 써요
-  const [done, setDone] = useState<StudioResult | null>(null);
+  const [done, setDone] = useState<(StudioResult & { id: string }) | null>(null);
+  const [coach, setCoach] = useState<TalkCoach | null>(null);
+  const [goal, setGoal] = useState('');
   const [past, setPast] = useState<Rehearsal[]>([]);
-  const [saving, setSaving] = useState<{ r: StudioResult; failed: boolean } | null>(null);
+  const [saving, setSaving] = useState<{ r: StudioResult & { id: string }; failed: boolean } | null>(null);
   const urlRef = useRef<string | null>(null);
 
   useEffect(() => { saveDraft(draft); }, [draft]);
@@ -131,7 +135,15 @@ export function RehearsalFlow() {
   }, []);
   const top = () => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 
-  const setup = useMemo(() => ({ ...toSetup(draft), focus }), [draft, focus]);
+  const setup = useMemo(() => ({ ...toSetup(draft), focus, goal }), [draft, focus, goal]);
+  // 같은 발표의 지난 리포트에서 정한 목표를 이번 녹화로 이어 가요.
+  const uid = user?.id, talkTitle = setup.topic ?? '';
+  useEffect(() => {
+    if (stage !== 'studio' || !uid) return;
+    let live = true;
+    lastGoal(uid, talkTitle).then((g) => { if (live) setGoal(g); });
+    return () => { live = false; };
+  }, [stage, uid, talkTitle, run]);
 
   // 무료 요금제는 녹화로 넘어가기 전에 요금제 안내를 한 번 거쳐요(로그인 직후라 요금제를 아직 모르면 건너뛰어요).
   const userRef = useRef(user);
@@ -171,12 +183,13 @@ export function RehearsalFlow() {
   const dropVideo = () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); urlRef.current = null; };
 
   // 서버에 저장(=크레딧 차감)이 성공해야 리포트로 넘어가요.
-  const commit = async (r: StudioResult) => {
+  const commit = async (r: StudioResult & { id: string }) => {
     setSaving({ r, failed: false });
     const R = r.result;
     let saved: Rehearsal;
     try {
       saved = await recordRehearsal({
+        id: r.id,
         purpose_id: r.setup.purposeId, posture: r.setup.posture, topic: r.setup.topic || null,
         overall: R.overall, scores: Object.fromEntries(Object.values(R.cats).map((c) => [c.id, c.score])),
         focus: r.setup.focus ?? null, duration_sec: Math.round(r.durationSec), mode: r.setup.mode ?? 'full',
@@ -191,7 +204,9 @@ export function RehearsalFlow() {
     let history: Rehearsal[] = [];
     try { history = (await listRehearsals()).filter(same); } catch { /* 지난 기록을 못 불러와도 리포트는 보여 줘요 */ }
     setPast(history);
-    setDone(r);
+    setCoach(null);
+    setDone({ ...r, id: saved.id });
+    if (user) void saveReport({ id: saved.id, uid: user.id, at: Date.parse(saved.created_at), title: r.setup.topic ?? '', setup: r.setup, result: R, coach: null }, isPaidPlan(user.plan) ? KEEP_PAID : KEEP_FREE);
     setSaving(null);
     setStage('report');
     top();
@@ -200,7 +215,7 @@ export function RehearsalFlow() {
   const onDone = (r: StudioResult) => {
     dropVideo();
     urlRef.current = r.videoURL;
-    void commit(r);
+    void commit({ ...r, id: crypto.randomUUID() }); // 다시 시도해도 같은 번호라 크레딧이 두 번 빠지지 않아요
   };
 
   // 로그인 없이 대본 점검·녹화 화면에 들어온 경우(로그아웃 등)는 설정으로 돌려보내요.
@@ -282,6 +297,8 @@ export function RehearsalFlow() {
       return (
         <Report
           result={done.result} videoURL={done.videoURL} setup={done.setup} purpose={purposeOf(draft)}
+          rehearsalId={done.id} coach={coach}
+          onCoach={(c) => { setCoach(c); if (user) void saveCoach(user.id, done.id, c); }}
           prev={prev}
           history={[...past].reverse().map((h) => ({ at: Date.parse(h.created_at), overall: h.overall, focus: h.focus }))}
           onRetry={(f) => { setFocus(f); toStudio(true); }}

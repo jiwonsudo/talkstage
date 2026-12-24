@@ -2697,3 +2697,43 @@ p.field-err { margin: 6px 0 0; }
 .cmp-head .cmp-plan .perks { grid-row: 4; align-self: start; justify-content: flex-start; margin: 2px 0 6px; }
 .cmp-head .cmp-plan > :last-child { grid-row: 5; align-self: end; }
 @media (min-width: 821px) { .cmp-head .cmp-lab { grid-row: span 5; } }
+
+/* ── 리포트: 말한 내용 코칭 · 대본과 비교 ── */
+.talk-lead { margin-top: 4px; }
+.talk-gate { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.talk-gate p { flex: 1 1 320px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.talk-gate b { color: var(--ink); }
+.talk-gate a { text-decoration: none; }
+.talk-out { display: grid; min-width: 0; }
+.talk-goal { display: inline-block; margin-bottom: 10px; padding: 5px 12px; border-radius: 10px; font-size: 14px; font-weight: 800; background: var(--yellow); color: #111; }
+.talk-goal.is-good { background: var(--green); color: #0b1a10; }
+.talk-goal.is-low { background: var(--red); color: #fff; }
+.talk-top .sc-ai-verdict { margin: 0; font-size: 18px; }
+.talk-sub { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.talk-follow { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--bg); font-size: 14px; line-height: 1.55; }
+.talk-keep, .talk-miss, .cmp-rows { list-style: none; margin: 0; padding: 0; }
+.talk-keep li, .talk-miss li { padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.55; }
+.talk-keep q { font-weight: 600; quotes: '“' '”'; }
+.talk-keep p, .talk-miss p { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+.talk .ai-fixes { margin-top: 0; }
+.talk .ai-fixes li { min-width: 0; }
+.tchip.is-off { cursor: default; }
+.say { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.say > span { flex: 1 1 220px; min-width: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.say b { font-size: 14px; }
+.say b.is-good { color: var(--success); } .say b.is-mid { color: var(--caution); } .say b.is-low { color: var(--danger); }
+.say-on, .say-on:hover { background: var(--red); border-color: var(--red); color: #fff; }
+.talk-qs { display: grid; gap: 8px; }
+.talk-qs p { margin: 8px 0 0; font-size: 14px; line-height: 1.6; }
+.talk-next { margin-top: 26px; padding: 18px 20px; border-radius: var(--r-lg); background: var(--yellow); color: #111; }
+.talk-next small { display: block; font-size: 13px; font-weight: 700; }
+.talk-next b { display: block; margin-top: 2px; font-size: 20px; font-weight: 800; letter-spacing: -0.03em; }
+.talk-next p { margin-top: 4px; font-size: 14px; line-height: 1.55; }
+.cmp-rows li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.cmp-rows li > span { justify-self: start; align-self: start; padding: 3px 9px; border-radius: 8px; font-size: 12px; font-weight: 800; background: var(--surface-2); color: var(--ink-2); }
+.cmp-rows li[data-s="missed"] > span { background: var(--red); color: #fff; }
+.cmp-rows li[data-s="changed"] > span { background: var(--yellow); color: #111; }
+.cmp-rows p { font-size: 15px; line-height: 1.55; }
+.cmp-rows p .tchip, .talk-out .tchip { margin-left: 4px; }
+.cmp-rows small { font-size: 13px; color: var(--danger); }
+.rep-link { font-size: 14px; font-weight: 700; color: var(--blue); text-decoration: none; }
