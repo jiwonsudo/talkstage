@@ -2,7 +2,7 @@
 // 여기 적힌 내용은 실제 동작과 같아야 해요: 보내는 곳·항목·보관 기간을 바꾸면 VERSION 을 올려 다시 동의받으세요.
 
 /** 처리방침에 공개하는 운영자. email 이 비어 있거나 학습 사용을 끄지 않았으면 약관·방침과 가입 동의를 아직 공개하지 않아요. */
-export const OPERATOR = { name: '정지원', email: 'failr43@gmail.com' };
+export const OPERATOR = { name: '정지원', email: 'gomintafa@gmail.com' };
 /** ElevenLabs 계정의 Data use 에서 학습 사용을 껐는지(2026-12-24 운영자가 끔). 다시 켜면 false 로 바꿔야 해요. 방침의 "학습에 쓰지 않아요"가 여기에 달려 있어요. */
 export const STT_TRAINING_OFF: boolean = true;
 export const LEGAL_READY = !!OPERATOR.email && STT_TRAINING_OFF;
