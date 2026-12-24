@@ -2753,3 +2753,13 @@ p.field-err { margin: 6px 0 0; }
 .skip-pay button { border: 0; background: none; padding: 6px 8px; font: inherit; font-size: 12.5px; color: var(--ink-3); text-decoration: underline; cursor: pointer; }
 .skip-pay button:hover { color: var(--ink-2); }
 .skip-pay span { display: block; font-size: 13px; color: var(--danger); }
+
+/* ── 리허설 제목: 최근·자동완성 드롭다운 ── */
+.title-box { position: relative; }
+.title-menu { left: 0; right: 0; top: calc(100% + 6px); min-width: 0; transform-origin: top center; }
+.title-menu [role="listbox"] { display: grid; gap: 2px; }
+.title-menu-h { padding: 6px 12px 4px; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.title-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; padding: 12px; color: inherit; cursor: pointer; }
+.title-menu button[aria-selected="true"] { background: var(--surface-2); }
+.title-menu button b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.title-menu button small { flex: none; font-size: 12px; font-weight: 500; color: var(--ink-3); }

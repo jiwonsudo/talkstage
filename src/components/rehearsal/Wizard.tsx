@@ -8,6 +8,7 @@ import { syllables } from '@/lib/coach/audio';
 import { readScriptFile } from '@/lib/coach/script';
 import { AID_OPTS, aidOf, deliveryOf } from '@/lib/delivery';
 import { SimpleCoach } from './SimpleCoach';
+import { TitleField } from './TitleField';
 import { SegPill } from '@/components/ui/SegPill';
 import Link from 'next/link';
 import {
@@ -384,11 +385,8 @@ function PromptStep({ draft, update, guest, paid, onAnalyzeScript, onRecord }: P
   const showTitleErr = tried && !!titleErr;
   const showScriptErr = tried && !!scriptErr;
   const titleField = (
-    <label className={`field w-title${showTitleErr ? ' is-bad' : ''}`}><span>리허설 제목 <em className="req">필수</em> <small>(같은 제목끼리 연습 기록이 모여요)</small></span>
-      <input ref={titleRef} type="text" maxLength={60} required aria-required="true" aria-invalid={showTitleErr || undefined} value={draft.title}
-        onChange={(e) => update((d) => ({ ...d, title: e.target.value }))} placeholder={`예: ${defaultTitle(draft)}`} />
-      {showTitleErr && <em className="field-err" role="alert">{titleErr}</em>}
-    </label>
+    <TitleField inputRef={titleRef} value={draft.title} onChange={(title) => update((d) => ({ ...d, title }))}
+      placeholder={`예: ${defaultTitle(draft)}`} error={showTitleErr ? titleErr : ''} />
   );
 
   // 연습 방식: 영상+음성(기본) · 음성만(카메라 없이) · 대본만(녹화 없이). 대본만은 대본이 있어야 해요.

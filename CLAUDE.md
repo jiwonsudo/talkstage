@@ -101,6 +101,7 @@ pnpm dev        # http://localhost:5180 (Supabase 리다이렉트와 맞추려�
 - 대본과 비교(`lib/coach/scriptMatch.ts`)는 브라우저에서 계산, 모든 요금제. 리포트 전체는 `lib/data/reportStore.ts`(IndexedDB, 이 기기만, 영상 없음)에 저장하고 `/me/report/[id]` 에서 다시 엶: 무료 최근 3개, 유료 전체. 기록·계정을 지우면 함께 지움.
 - 테스트: `pnpm test`(node:test, `tests/`). 대본 비교·인용 찾기·숫자 가리기를 고치면 꼭 돌릴 것.
 - AI 코칭 접근(`lib/coach/coachAccess.ts`, 서버 환경 변수 `AI_COACH_MODE`): `promo`(기본, 지금 테스트) = 유료 요금제 + `AI_PROMO_CODES` 코드(소문자·숫자 8자리, 대소문자 무시)를 넣은 사용자 1회(크레딧 안 씀, `ai_trials`), `credits`(정식) = Spotlight·Headliner 만 + 대본 글자 수별 3/6/9크레딧(2,000/6,000/15,000자, `scriptCoach.ts` `AI_COACH_TIERS` 와 SQL `ai_coach_cost()` 둘 다), `off`. 먼저 1회권을 잡거나 크레딧을 빼고(`charge_ai_coach`, 이번 달 → 산 크레딧) 실패하면 되돌림. 쓰기 전에 몇 크레딧인지 반드시 보여 줄 것. 대본 점검(시간·흐름·읽기 가이드)과 AI 코칭은 유료 요금제. 무료 요금제는 대본만 적어 두고 마법사에서 `SimpleCoach`(AI 없이 규칙으로 가장 중요한 3가지 + 예상 시간)를 본 뒤 바로 "녹화 준비", 요금제를 올리면 AI 코칭을 받을 수 있다고 안내. 규칙 코칭은 항목마다 **근거(`ScriptIssue.basis`: 센 음절·문장 번호·찾은 말)** 를 꼭 같이 보여 줄 것.
+- 제목 칸(`TitleField`, `lib/rehearsal/titleSuggest.ts`): 누르면 최근 발표 3개, 적으면 자동완성 3개(자모로 풀어 비교해서 한글 조합 중에도 찾음). 고르면 제목만 채움.
 - 리허설 제목은 필수(비우면 마법사 마지막 단계 버튼이 잠김).
 - 예상 사용량 안내: 동그라미 물음표 `ui/UsageHelp`(랜딩 요금표 "예상 리허설 횟수", 요금제 관리, AI 코칭)에서 계산 기준을 보여 줌. 숫자는 `plans.ts`·`scriptCoach.ts` 에서 계산(손으로 적지 말 것). 월 크레딧은 매달 1일 초기화(이월 없음).
 - 대본 없음 단계: 리허설 제목(= 주제)과 핵심 메시지를 직접 입력(자동 추출·예시 채우기 없음). `toSetup` 의 keyMessage 는 `draft.key`.
