@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { PAYMENTS_OPEN, PAY_CLOSED } from '@/lib/beta';
 import { useSearchParams } from 'next/navigation';
 import { loadTossPayments } from '@tosspayments/tosspayments-sdk';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -34,7 +35,7 @@ export default function Subscribe() {
   const plan = isPlanId(raw) && isPaidPlan(raw) ? raw : null;
   const { user, refresh } = useAuth();
   const [sub, setSub] = useState<Subscription | null>(null);
-  const [err, setErr] = useState(() => (!BILLING_KEY ? '정기결제 설정(클라이언트 키)이 없어요.' : !plan && !onlyCard ? '고를 수 없는 요금제예요.' : ''));
+  const [err, setErr] = useState(() => (!PAYMENTS_OPEN ? PAY_CLOSED : !BILLING_KEY ? '정기결제 설정(클라이언트 키)이 없어요.' : !plan && !onlyCard ? '고를 수 없는 요금제예요.' : ''));
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ plan: PlanId; periodEnd: string } | null>(null);
 
@@ -108,7 +109,7 @@ export default function Subscribe() {
               <small>다음 결제: {upgrade || !live ? '한 달 뒤' : sub.periodEnd ? shortDate(sub.periodEnd) : ''} · {won(PLAN_PRICE[plan])}</small>
             </div>
           )}
-          {sub.card && plan && !onlyCard ? (
+          {!PAYMENTS_OPEN ? null : sub.card && plan && !onlyCard ? (
             <>
               <button type="button" className="btn-fill btn-block" disabled={busy} onClick={payWithSaved}>{busy ? '결제하는 중…' : `${sub.card}로 ${won(amount)} 결제하기`}</button>
               <button type="button" className="link-btn sub-other" disabled={busy} onClick={registerCard}>다른 카드로 결제</button>
@@ -127,7 +128,7 @@ export default function Subscribe() {
           )}
         </div>
       )}
-      <p className="pay-note">지금은 테스트 결제라 실제로 돈이 나가지 않아요. 카드 정보는 토스페이먼츠가 보관하고, Talkstage 에는 가려진 카드 번호만 남아요.</p>
+      <p className="pay-note">카드 정보는 토스페이먼츠가 보관하고, Talkstage 에는 가려진 카드 번호만 남아요.</p>
     </div>
   );
 }

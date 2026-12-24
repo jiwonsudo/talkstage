@@ -1,4 +1,5 @@
 'use client';
+import { useConsent } from '@/components/auth/ConsentProvider';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Transcriber, type FinalText } from '@/lib/coach/audio';
@@ -68,7 +69,9 @@ export function TalkCoach({ coach, finals, req, seek, onCoach }: { coach: Coach 
     getTalkAccess().then((a) => { if (live) setAccess(a); }).catch((e: Error) => { if (live) setAccess({ state: 'off', reason: e.message }); });
     return () => { live = false; };
   }, [coach, enough]);
+  const { ensure } = useConsent();
   const run = async () => {
+    if (!(await ensure('anthropic'))) return;
     setBusy(true); setErr('');
     try { onCoach(await requestTalkCoach(req)); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };

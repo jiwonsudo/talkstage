@@ -1,4 +1,5 @@
 'use client';
+import { useConsent } from '@/components/auth/ConsentProvider';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
@@ -76,7 +77,9 @@ export function ScriptCheck({ draft, update, onRecord, paid, onFinish }: Props) 
     setRan(true);
     setTimeout(() => outRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }
-  function startAi() {
+  const { ensure } = useConsent();
+  async function startAi() {
+    if (!(await ensure('anthropic'))) return;
     setRan(true);
     runAi();
     setTimeout(() => aiRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);

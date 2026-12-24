@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { LEGAL_READY, OPERATOR } from '@/lib/legal';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { FooterAction, PurposeButton, ContactButton } from './actions';
 
@@ -39,7 +41,8 @@ export function Footer() {
         </nav>
       </div>
       <div className="foot-bot">
-        <span>© 2026 Talkstage · 프로토타입</span>
+        <span>© 2026 Talkstage · 무료 베타{LEGAL_READY && ` · 운영 ${OPERATOR.name} · ${OPERATOR.email}`}</span>
+        {LEGAL_READY && <span className="foot-legal"><Link href="/terms">이용약관</Link><Link href="/privacy"><b>개인정보처리방침</b></Link></span>}
         <span className="foot-lang"><b>한국어</b><span lang="en">English · 추후 출시</span></span>
       </div>
     </footer>

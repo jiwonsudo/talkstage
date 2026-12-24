@@ -6,6 +6,7 @@ import { useRouter } from '@/lib/nav';
 import { getSupabase } from '@/lib/supabase/client';
 import { supabaseReady } from '@/lib/supabase/config';
 import { fetchProfile } from '@/lib/data/profile';
+import { readConsent } from '@/lib/legal';
 import type { Profile } from '@/lib/data/types';
 import { AuthDialog, type AuthMode } from './AuthDialog';
 
@@ -53,9 +54,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const p = await fetchProfile(u.id);
       name = p.name || name;
-      setUser({ id: u.id, email: u.email ?? '', name, plan: p.plan, hasPassword, social });
+      setUser({ id: u.id, email: u.email ?? '', name, plan: p.plan, hasPassword, social, consent: readConsent(u) });
     } catch {
-      setUser({ id: u.id, email: u.email ?? '', name, plan: 'Opening', hasPassword, social });
+      setUser({ id: u.id, email: u.email ?? '', name, plan: 'Opening', hasPassword, social, consent: readConsent(u) });
     }
     rememberLogin({ email: u.email ?? '', name, provider: u.app_metadata?.provider });
     setReady(true);

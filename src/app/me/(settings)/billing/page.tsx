@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { PAYMENTS_OPEN } from '@/lib/beta';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { PlanBadge } from '@/components/ui/PlanBadge';
 import { creditTone } from '@/lib/colors';
@@ -49,7 +50,8 @@ export default function Billing() {
           <small>지금 요금제</small>
           <b><PlanBadge plan={user.plan} /><span className="bl-price">{PLANS[user.plan].price}</span></b>
           <span className="bl-sub">
-            {sub?.status === 'active' ? `다음 결제 ${sub.periodEnd ? shortDate(sub.periodEnd) : ''} · ${won(sub.price ?? 0)}${sub.card ? ` · ${sub.card}` : ''}`
+            {!PAYMENTS_OPEN && sub?.status === 'active' ? `${sub.periodEnd ? `${shortDate(sub.periodEnd)}까지 쓸 수 있어요. ` : ''}자동으로 결제하지 않아요`
+              : sub?.status === 'active' ? `다음 결제 ${sub.periodEnd ? shortDate(sub.periodEnd) : ''} · ${won(sub.price ?? 0)}${sub.card ? ` · ${sub.card}` : ''}`
               : sub?.status === 'canceled' ? `${sub.periodEnd ? shortDate(sub.periodEnd) : ''}까지 ${sub.plan} 사용, 그 뒤 Opening`
               : sub?.status === 'past_due' ? '지난 결제가 되지 않았어요. 카드를 확인해 주세요.'
               : '정기 결제 없음'}
@@ -74,11 +76,11 @@ export default function Billing() {
         {sub === undefined ? <p className="bl-empty">불러오는 중…</p> : sub === null ? <span className="bl-card-none">카드 정보를 불러오지 못했어요. <button type="button" className="link-btn" onClick={retry}>다시 불러오기</button></span> : sub.card ? (
           <>
             <span className="bl-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 9.5h19M6 15h4" /></svg></span>
-            <span><b>{sub.card}</b><small>월 요금제 정기 결제에 써요{sub.status === 'active' && sub.periodEnd ? ` · 다음 결제 ${shortDate(sub.periodEnd)}` : ''}. 크레딧 구매는 결제할 때마다 고른 수단으로 내요.</small></span>
-            <Link href="/me/subscribe?card=1" className="btn-plain btn-sm">카드 바꾸기</Link>
+            <span><b>{sub.card}</b><small>{!PAYMENTS_OPEN ? '베타 기간에는 이 카드로 결제하지 않아요' : '월 요금제 정기 결제에 써요'}{PAYMENTS_OPEN && sub.status === 'active' && sub.periodEnd ? ` · 다음 결제 ${shortDate(sub.periodEnd)}` : ''}. 크레딧 구매는 결제할 때마다 고른 수단으로 내요.</small></span>
+            {PAYMENTS_OPEN && <Link href="/me/subscribe?card=1" className="btn-plain btn-sm">카드 바꾸기</Link>}
           </>
         ) : (
-          <span className="bl-card-none">등록된 카드가 없어요. 월 요금제를 시작할 때 카드를 등록해요.</span>
+          <span className="bl-card-none">{PAYMENTS_OPEN ? '등록된 카드가 없어요. 월 요금제를 시작할 때 카드를 등록해요.' : '등록된 카드가 없어요. 베타 기간에는 결제를 받지 않아요.'}</span>
         )}
       </div>
 

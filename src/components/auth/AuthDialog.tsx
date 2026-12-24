@@ -1,4 +1,6 @@
 'use client';
+import { LEGAL_READY, termsNow } from '@/lib/legal';
+import { TermsChecks } from './ConsentProvider';
 import { SegPill } from '@/components/ui/SegPill';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -68,6 +70,8 @@ export function AuthDialog({ open, mode: initialMode, reason, next, find: initia
   }, [open, initialMode, initialFind]);
 
   const up = mode === 'up';
+  const [age, setAge] = useState(false);
+  const [terms, setTerms] = useState(false);
   const recent = !up && !other && last?.method === 'email' && last.email ? last : null;
   const lastSocial = !up && (last?.method === 'kakao' || last?.method === 'google') ? last.method : null;
 
@@ -92,13 +96,14 @@ export function AuthDialog({ open, mode: initialMode, reason, next, find: initia
     setErr(''); setNote('');
     if (up && !name) { fail('이름을 입력해 주세요.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fail('이메일 형식을 확인해 주세요.'); return; }
+    if (up && LEGAL_READY && !(age && terms)) { fail('나이와 이용약관을 확인하고 체크해 주세요.'); return; }
     if (password.length < 8) { fail('비밀번호는 8자 이상으로 정해 주세요.'); return; }
     setBusy(true);
     try {
       if (up) {
         const { data, error } = await sb.auth.signUp({
           email, password,
-          options: { data: { name }, emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next ?? pathname)}` },
+          options: { data: { name, ...(LEGAL_READY ? { consent: { terms: termsNow() } } : {}) }, emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next ?? pathname)}` },
         });
         if (error) throw error;
         // 이메일 인증을 켜 두면 세션 없이 돌아와요.
@@ -194,6 +199,7 @@ export function AuthDialog({ open, mode: initialMode, reason, next, find: initia
           )}
         </div>
         <label className="field"><span>비밀번호</span><input ref={pwRef} name="password" type="password" autoComplete={up ? 'new-password' : 'current-password'} placeholder="8자 이상" required /></label>
+        {LEGAL_READY && <div className="fold" data-open={up} aria-hidden={!up}><div><TermsChecks age={age} terms={terms} onAge={setAge} onTerms={setTerms} disabled={!up} /></div></div>}
         <p className="auth-err" role="alert">{err}</p>
         {note && <p className="soc-note" role="status">{note}</p>}
         <button type="submit" className="btn-fill btn-block" disabled={busy || !supabaseReady}><span key={mode} className="swap-in">{up ? '가입하고 시작하기' : '로그인'}</span></button>

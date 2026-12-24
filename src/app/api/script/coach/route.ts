@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NextResponse } from 'next/server';
+import { hasTransfer, readConsent } from '@/lib/legal';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { PURPOSE_BY_ID } from '@/lib/scenarios';
 import { AI_COACH_MAX_CHARS, aiCoachChars, type CoachReq, type CoachResult } from '@/lib/coach/scriptCoach';
@@ -22,6 +23,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await currentUser();
   if (!me) return fail('로그인이 필요해요.', 401);
+  if (!hasTransfer(readConsent(me.user), 'anthropic')) return fail('글을 AI 회사로 보내는 데 동의해야 쓸 수 있어요.', 403);
   const status = await coachStatus(me.user.id, me.supabase);
   if (status.mode === 'off') return fail(status.reason, 503);
 

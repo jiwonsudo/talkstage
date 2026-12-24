@@ -1,3 +1,4 @@
+import { PAYMENTS_OPEN } from '@/lib/beta';
 import { ContactButton, StartButton, PlanButton } from './actions';
 import { PlansFold, PlansProvider, PlanSwitch, PlanTable } from './Plans';
 import { UsageHelp } from '@/components/ui/UsageHelp';
@@ -13,6 +14,7 @@ export function Teams() {
         <div className="teams-copy">
           <h2 className="h2 rv"><span className="nw">팀, 또는 기관이나</span><br /><span className="nw">학교의 발표 기준을</span><br /><span className="nw">한 곳에서 확인하세요.</span></h2>
           <p className="lead2 rv">코치 한 명이 모두를 봐 줄 수는 없어요. 기준은 팀이 정하고, 매일의 연습은 Talkstage가 봐 드려요.</p>
+          <p className="teams-note rv">팀 기능은 준비 중이에요. 도입 상담을 받으며 만들고 있고, 대시보드 화면의 이름과 숫자는 예시예요.</p>
           <ul className="t-feats">
             <li className="rv"><b>팀 기준 설정</b><span>목적, 목표 시간, 꼭 들어가야 할 흐름을 팀 기준으로 고정해요.</span></li>
             <li className="rv"><b>리허설 과제</b><span>신입 PT, 분기 보고, 고객 피칭을 과제로 보내고 제출을 확인해요.</span></li>
@@ -71,16 +73,16 @@ export function Teams() {
           <div className="cmp-plan is-hi" role="columnheader">
             <h3>Spotlight<span>{PLANS.Spotlight.who}</span></h3>
             <p>월 4,900원</p>
-            <small>연간 결제 시 월 3,900원 · 월 {PLANS.Spotlight.credits}크레딧</small>
+            <small>월 {PLANS.Spotlight.credits}크레딧</small>
             <Perks plan="Spotlight" />
-            <PlanButton className="btn-fill btn-sm" plan="Spotlight">Spotlight 시작</PlanButton>
+            <PlanButton className="btn-fill btn-sm" plan="Spotlight">{PAYMENTS_OPEN ? 'Spotlight 시작' : '베타 뒤에 열려요'}</PlanButton>
           </div>
           <div className="cmp-plan" role="columnheader">
             <h3>Headliner<span>{PLANS.Headliner.who}</span></h3>
             <p>월 9,900원</p>
-            <small>연간 결제 시 월 7,900원 · 월 {PLANS.Headliner.credits}크레딧</small>
+            <small>월 {PLANS.Headliner.credits}크레딧</small>
             <Perks plan="Headliner" />
-            <PlanButton className="btn-plain btn-sm" plan="Headliner">Headliner 시작</PlanButton>
+            <PlanButton className="btn-plain btn-sm" plan="Headliner">{PAYMENTS_OPEN ? 'Headliner 시작' : '베타 뒤에 열려요'}</PlanButton>
           </div>
         </div>
         <div className="cmp-group" role="row"><span role="rowheader">크레딧</span></div>
@@ -208,7 +210,7 @@ export function Teams() {
       </PlanTable>
       <PlanTable className="cmp cmp-2 rv" role="table" aria-label="단체 요금제 비교" which="team">
         <div className="cmp-head" role="row">
-          <div className="cmp-lab" role="columnheader"><b>단체 요금제</b><small>인원과 기간에 맞춰 견적을 드려요. 크레딧은 구성원이 함께 써요.</small></div>
+          <div className="cmp-lab" role="columnheader"><b>단체 요금제</b><small>준비 중인 상품이라 가격과 구성은 바뀔 수 있어요. 인원과 기간에 맞춰 견적을 드려요. 크레딧은 구성원이 함께 써요.</small></div>
           <div className="cmp-plan is-hi" role="columnheader">
             <h3>대학 · 교육기관<span>학과 · 수업 · 취업지원센터</span></h3>
             <p>1인당 월 2,900원부터</p>

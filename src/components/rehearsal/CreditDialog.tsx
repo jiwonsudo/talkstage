@@ -1,4 +1,5 @@
 'use client';
+import { usePayable } from '@/lib/data/usePayable';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from '@/lib/nav';
 import { PACKS, packList, packSave, perCredit, won, type PackId } from '@/lib/plans';
@@ -15,6 +16,7 @@ export function CreditDialog({ open, left, cost, need, runs, onContinue, onClose
   onContinue: () => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const payable = usePayable();
   const router = useRouter();
   const [closing, setClosing] = useState(false);
   useEffect(() => {
@@ -37,9 +39,9 @@ export function CreditDialog({ open, left, cost, need, runs, onContinue, onClose
           {short
             ? <>리허설 한 번에 {cost}크레딧이 들어요. 지금 남은 크레딧은 <b>{left}</b>이에요.</>
             : <>지금 <b>{left}크레딧</b>이면 리허설을 대략 {can}번 더 할 수 있어요. 이 발표를 {runs}번 연습하려면 대략 <b>{need}크레딧</b>이 필요해요(예상).</>}
-          {' '}크레딧을 추가하면 기한 없이 남고, 이번 달 크레딧을 다 쓴 뒤에 쓰여요.
+          {' '}{payable ? '크레딧을 추가하면 기한 없이 남고, 이번 달 크레딧을 다 쓴 뒤에 쓰여요.' : '크레딧은 다음 달 1일에 다시 채워져요.'}
         </p>
-        <ul className="cr-packs">
+        {payable && <ul className="cr-packs">
           {SHOWN.map((id) => (
             <li key={id}>
               <button type="button" onClick={() => shut(() => router.push(`/me/pay?product=${id}`))}>
@@ -47,12 +49,12 @@ export function CreditDialog({ open, left, cost, need, runs, onContinue, onClose
               </button>
             </li>
           ))}
-        </ul>
+        </ul>}
         <div className="cfm-act">
           {short
             ? <button type="button" className="btn-plain" onClick={() => shut()}>나중에</button>
             : <button type="button" className="btn-plain" onClick={() => shut(onContinue)}>그대로 녹화</button>}
-          <button type="button" className="btn-fill" onClick={() => shut(() => router.push('/me/plan#packs'))}>다른 묶음 보기</button>
+          <button type="button" className="btn-fill" onClick={() => shut(() => router.push('/me/plan#packs'))}>{payable ? '다른 묶음 보기' : '크레딧 보기'}</button>
         </div>
       </div>
     </dialog>

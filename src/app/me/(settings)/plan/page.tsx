@@ -10,11 +10,14 @@ import { PlanBadge } from '@/components/ui/PlanBadge';
 import { creditTone } from '@/lib/colors';
 import { useCredits } from '@/lib/data/useCredits';
 import Link from 'next/link';
+import { PAYMENTS_OPEN, PAY_CLOSED } from '@/lib/beta';
+import { usePayable } from '@/lib/data/usePayable';
 import { CREDIT_PER_REHEARSAL, CREDIT_PER_TALK, PACKS, PACK_IDS, PLAN_PERKS, PLANS, planUsage, packList, packSave, perCredit, won, type PlanId } from '@/lib/plans';
 import { UsageHelp } from '@/components/ui/UsageHelp';
 import { CreditExamples } from '@/components/ui/CreditExamples';
 
 export default function Plan() {
+  const payable = usePayable();
   const { user, refresh } = useAuth();
   const toast = useToast();
   const contact = useContact();
@@ -78,15 +81,15 @@ export default function Plan() {
         )}
         {sub?.status === 'active' && (
           <p className="hp-sub">
-            <span>다음 결제 {end} · {won(sub.price ?? 0)}{sub.nextPlan ? ` · ${sub.nextPlan}로 바뀜` : ''}{sub.card ? ` · ${sub.card}` : ''}</span>
-            <Link href="/me/subscribe?card=1" className="link-btn">카드 바꾸기</Link>
+            <span>{PAYMENTS_OPEN ? <>다음 결제 {end} · {won(sub.price ?? 0)}</> : <>{end}까지 쓸 수 있어요. 자동으로 결제하지 않아요</>}{sub.nextPlan ? ` · ${sub.nextPlan}로 바뀜` : ''}{sub.card ? ` · ${sub.card}` : ''}</span>
+            {PAYMENTS_OPEN && <Link href="/me/subscribe?card=1" className="link-btn">카드 바꾸기</Link>}
           </p>
         )}
         {sub?.status === 'canceled' && (
           <p className="hp-sub"><span>다운그레이드 예약됨 · {end}까지 {sub.plan} 사용, 그 뒤 Opening</span><button type="button" className="link-btn" disabled={busy} onClick={() => act(resumePlan, '다운그레이드 예약을 취소했어요.')}>예약 취소</button></p>
         )}
         {sub?.status === 'past_due' && (
-          <p className="hp-sub is-warn"><span>지난 결제가 되지 않았어요. 카드를 확인해 주세요(하루에 한 번 다시 시도해요).</span><Link href="/me/subscribe?card=1" className="link-btn">카드 바꾸기</Link></p>
+          <p className="hp-sub is-warn"><span>지난 결제가 되지 않았어요. 카드를 확인해 주세요(하루에 한 번 다시 시도해요).</span>{PAYMENTS_OPEN && <Link href="/me/subscribe?card=1" className="link-btn">카드 바꾸기</Link>}</p>
         )}
         <Link href="/me/billing" className="link-btn hp-hist">결제 관리(카드·영수증)</Link>
       </div>
@@ -103,6 +106,7 @@ export default function Plan() {
               </span>
               <em>{PLANS[n].price}</em>
               {n === cur ? <span className="hp-now">사용 중</span>
+                : !lower && !payable ? <span className="hp-now">베타 뒤에 열려요</span>
                 : !lower ? <Link href={upHref(n)} className={n === rec ? 'btn-fill btn-sm' : 'btn-plain btn-sm'}>업그레이드</Link>
                 : scheduled ? (
                   n === 'Opening'
@@ -122,11 +126,11 @@ export default function Plan() {
           <li key={id}>
             <span><b>크레딧 {PACKS[id].credits}</b><small>1크레딧 약 {perCredit(PACKS[id].amount, PACKS[id].credits)}원 · 기한 없음</small></span>
             <span className="pk-price">{packSave(id) > 0 && <><s>{won(packList(id))}</s><i className="pk-off">{packSave(id)}% 할인</i></>}<em>{won(PACKS[id].amount)}</em></span>
-            <Link href={`/me/pay?product=${id}`} className="btn-plain btn-sm">구매</Link>
+            {payable ? <Link href={`/me/pay?product=${id}`} className="btn-plain btn-sm">구매</Link> : <span className="hp-now">베타 뒤에 열려요</span>}
           </li>
         ))}
       </ul>
-      <p className="wiz-note">지금은 테스트 결제라 실제로 돈이 나가지 않아요. 다운그레이드해도 결제한 기간까지는 그대로 써요. 단체 요금제는 <button type="button" className="link-btn" onClick={() => contact('biz')}>도입 문의</button>로 알려 주세요.</p>
+      <p className="wiz-note">{PAYMENTS_OPEN ? '' : `${PAY_CLOSED} 가격은 정식 출시 때 바뀔 수 있어요. `}다운그레이드해도 결제한 기간까지는 그대로 써요. 단체 요금제는 <button type="button" className="link-btn" onClick={() => contact('biz')}>도입 문의</button>로 알려 주세요.</p>
       {down && (() => { const d = downInfo(down); return <DowngradeDialog open title={d.title} body={d.body} okLabel={d.ok} onDone={onDown} />; })()}
     </>
   );

@@ -175,7 +175,17 @@ pnpm dev        # http://localhost:5180 (Supabase 리다이렉트와 맞추려�
 - Picto 그림은 그려진 영역 중심이 120×120 가운데와 어긋난 게 있어서 `NUDGE` 로 viewBox 를 옮김. 그림을 고치면 다시 잴 것. 아이콘 칸(`.opt-ico` 등)은 `position: relative` 필요.
 - 대시보드에서 URL 을 `/rest/v1/` 까지 복사해 오는 경우가 있어 `config.ts` 에서 잘라냄.
 
+## 무료 베타와 법적 고지
+
+- **결제는 기본으로 닫힘**(`lib/beta.ts` `PAYMENTS_OPEN`, `NEXT_PUBLIC_PAYMENTS_OPEN=on` 일 때만 열림). 화면(`usePayable`)뿐 아니라 `payments/confirm`·`billing/start` 는 403, cron 은 새로 결제하지 않고 기간이 끝나면 Opening 으로 돌림. `TEST_PAY_SKIP` 계정의 "넘어가기"만 예외. 열기 전에: 사업자 정보·통신판매업·환불 규정·실결제 키, 그리고 계정을 지워도 결제 기록을 5년 보관하는 구조(지금은 함께 지워짐).
+- 운영자·동의 문구는 `lib/legal.ts` 한 곳. **`OPERATOR.email` 이 비어 있으면** `/terms`·`/privacy` 는 운영에서 404 이고 가입 동의·첫 로그인 동의 창·푸터 링크도 안 나옴(개발 서버에서는 두 화면만 보임). 가짜 주소를 넣고 올리지 말 것. `STT_TRAINING_OFF` 는 ElevenLabs 계정의 학습 사용 설정과 같아야 함.
+- 외부 전송 동의(`ConsentProvider`, `useConsent().ensure(kind)`): 브라우저 받아쓰기 / ElevenLabs / Anthropic 을 **따로** 받아 `user_metadata.consent` 에 남김. 동의 전에는 받아쓰기가 항상 꺼져 있고 API 도 403. 계정 관리에서 거둘 수 있음. 보내는 곳·항목이 바뀌면 `TRANSFERS[kind].version` 을, 약관이 바뀌면 `TERMS_VERSION` 을 올려 다시 동의받기.
+- 저장·전송하는 정보를 바꾸면 `/privacy` 와 지원 FAQ 도 같이 고칠 것. DB 는 인도(뭄바이), 서버는 미국.
+- 도입 문의(`leads`)는 "상담 끝나고 1년"이라고 알리지만 자동 삭제가 없음 → 직접 지워야 함.
+
 ## 남은 일
+
+- [ ] 공개 문의 이메일을 `OPERATOR.email` 에 넣어 약관·방침·가입 동의 공개
 
 - [ ] 로그인한 사용자로 기록 저장·크레딧 차감·삭제·문의 저장 실제 확인 (이메일 가입, Confirm email 켜져 있음)
 - [ ] 실제 카메라로 녹화 → 리포트 전체 흐름 확인(StrictMode 카메라 정리 수정 포함)

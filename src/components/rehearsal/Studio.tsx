@@ -10,6 +10,7 @@ import { outcomeLabel, purposeOf, type Draft } from '@/lib/rehearsal/draft';
 import { aidOf, audienceOf, isShowing } from '@/lib/delivery';
 import { showPose } from '@/lib/coach/showing';
 import { CAT_LABEL, POSTURES, fmtTime, type CatId } from '@/lib/scenarios';
+import { useConsent } from '@/components/auth/ConsentProvider';
 import { PHONE_MQ, isPhone, lensSide } from '@/lib/phone';
 import { SegPill } from '@/components/ui/SegPill';
 
@@ -94,13 +95,17 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
   const facingRef = useRef<'user' | 'environment'>('user');
   const [canFlip, setCanFlip] = useState(false);
-  const [stt, setStt] = useState(typeof prefs.stt === 'boolean' ? prefs.stt : true);
+  // 받아쓰기는 음성이 해외 회사로 나가서, 그 회사로 보내는 데 동의한 사람만 켜져요(동의 전에는 항상 꺼짐).
+  const consent = useConsent();
+  const [sttPref, setStt] = useState(typeof prefs.stt === 'boolean' ? prefs.stt : true);
+  const stt = sttPref && consent.has('browser_stt');
   const [cues, setCues] = useState(typeof prefs.cues === 'boolean' ? prefs.cues : true);
   // 아이폰 사파리는 브라우저 받아쓰기가 마이크를 가져가 녹화 소리가 끊겨요. 그런 브라우저와 올린 영상은 끝난 뒤 서버로 받아써요.
   // 음성이 밖으로 나가서 사용자가 직접 켜야만 보내요(기본 꺼짐, 고른 값은 기억해요).
   const [live] = useState(liveSttOk);
   const sttOn = stt && live;
-  const [sttServer, setSttServer] = useState(prefs.sttServer === true);
+  const [srvPref, setSttServer] = useState(prefs.sttServer === true);
+  const sttServer = srvPref && consent.has('elevenlabs');
   const [srvReady, setSrvReady] = useState(false);
   const [writing, setWriting] = useState(false);
   const here = useRef(true); // 받아쓰는 동안 화면을 나가면 저장·크레딧 차감을 하지 않아요
@@ -132,7 +137,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
   });
   const setP = (ph: Phase) => { r.current.phase = ph; setPhase(ph); };
 
-  useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ stt, cues, sttServer })); } catch { /* 무시 */ } }, [stt, cues, sttServer]);
+  useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify({ stt: sttPref, cues, sttServer: srvPref })); } catch { /* 무시 */ } }, [sttPref, cues, srvPref]);
   const cuesRef = useRef(cues);
   useEffect(() => { cuesRef.current = cues; }, [cues]);
 
@@ -768,9 +773,9 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
           {isFile && <p className="file-note">영상 길이만큼 1배속으로 재생하며 분석해요.{!srvReady && ' 지금은 영상 파일을 받아쓸 수 없어서 군더더기 말·내용 구조는 빠지고, 말 빠르기는 소리로 추정해요.'}</p>}
           <ul className="group">
             {live && !isFile ? (
-              <li className="cell cell-switch"><label><span className="cell-t"><b>음성 받아쓰기</b><small>말 빠르기·군더더기 말·내용 구조 분석. 음성이 Google 서버로 전송돼요.</small></span><input type="checkbox" className="switch" checked={stt} onChange={(e) => setStt(e.target.checked)} /></label></li>
+              <li className="cell cell-switch"><label><span className="cell-t"><b>음성 받아쓰기</b><small>켜야 말한 내용 코칭과 군더더기 말·내용 구조를 볼 수 있어요. 녹화 중 음성이 브라우저 회사(Chrome은 Google)로 전송돼요.</small></span><input type="checkbox" className="switch" checked={stt} onChange={async (e) => setStt(e.target.checked && await consent.ensure('browser_stt'))} /></label></li>
             ) : srvReady ? (
-              <li className="cell cell-switch"><label><span className="cell-t"><b>음성 받아쓰기</b><small>켜면 끝난 뒤 소리만 외부 음성 인식 서비스(ElevenLabs, 미국 회사)로 보내 글로 바꿔요. 영상은 보내지 않아요. 켜야 말한 내용 코칭과 군더더기 말·내용 구조를 볼 수 있어요.</small></span><input type="checkbox" className="switch" checked={sttServer} onChange={(e) => setSttServer(e.target.checked)} /></label></li>
+              <li className="cell cell-switch"><label><span className="cell-t"><b>음성 받아쓰기</b><small>켜면 끝난 뒤 소리만 외부 음성 인식 서비스(ElevenLabs, 미국 회사)로 보내 글로 바꿔요. 영상은 보내지 않아요. 켜야 말한 내용 코칭과 군더더기 말·내용 구조를 볼 수 있어요.</small></span><input type="checkbox" className="switch" checked={sttServer} onChange={async (e) => setSttServer(e.target.checked && await consent.ensure('elevenlabs'))} /></label></li>
             ) : !isFile && <li className="cell"><small className="stt-ios">이 브라우저에서는 받아쓰기를 할 수 없어요. 말 빠르기는 소리로 재고, 군더더기 말·내용 구조는 빠져요.</small></li>}
             {!isFile && (<li className="cell cell-switch"><label><span className="cell-t"><b>실시간 코칭 알림</b><small>녹화 중 “조금 천천히” 같은 알림을 띄워요.</small></span><input type="checkbox" className="switch" checked={cues} onChange={(e) => setCues(e.target.checked)} /></label></li>)}
           </ul>

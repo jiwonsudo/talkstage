@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { PAYMENTS_OPEN } from '@/lib/beta';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { PaymentPending, billingSecret, payPlan, settleOpen } from '@/lib/billing/server';
 
@@ -25,7 +26,8 @@ export async function GET(req: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const out = { renewed: 0, failed: 0, pending: 0, ended: 0 };
   for (const d of (data ?? []) as Due[]) {
-    if (d.status === 'canceled' || !d.billingKey || !d.customerKey) {
+    // 결제를 닫은 베타에는 새로 결제하지 않고 기간이 끝나면 무료로 돌려요
+    if (!PAYMENTS_OPEN || d.status === 'canceled' || !d.billingKey || !d.customerKey) {
       await admin.rpc('sub_expire', { p_uid: d.userId });
       out.ended++;
       continue;

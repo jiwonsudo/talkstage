@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CreditExamples } from '@/components/ui/CreditExamples';
 import Link from 'next/link';
+import { PAYMENTS_OPEN, PAY_CLOSED } from '@/lib/beta';
 import { useSearchParams } from 'next/navigation';
 import { loadTossPayments, type TossPaymentsWidgets } from '@tosspayments/tosspayments-sdk';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -21,13 +22,13 @@ export default function Pay() {
   const { user } = useAuth();
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
-  const [err, setErr] = useState(() => (isPackId(product) ? (CLIENT_KEY ? '' : '결제 설정(클라이언트 키)이 없어요.') : '고를 수 없는 상품이에요.'));
+  const [err, setErr] = useState(() => (!PAYMENTS_OPEN ? PAY_CLOSED : isPackId(product) ? (CLIENT_KEY ? '' : '결제 설정(클라이언트 키)이 없어요.') : '고를 수 없는 상품이에요.'));
   const [ready, setReady] = useState(false);
   const [paying, setPaying] = useState(false);
   const widgets = useRef<TossPaymentsWidgets | null>(null);
 
   useEffect(() => {
-    if (!user || !isPackId(product) || !CLIENT_KEY) return;
+    if (!PAYMENTS_OPEN || !user || !isPackId(product) || !CLIENT_KEY) return;
     let live = true;
     let undo: (() => void) | null = null;
     // 개발 모드(StrictMode)는 effect 를 바로 두 번 돌려요. 한 틱 미뤄서 첫 번째는 시작도 하지 않게 해요
@@ -96,7 +97,6 @@ export default function Pay() {
           <button type="button" className="btn-fill btn-block pay-go" disabled={!ready || paying} onClick={pay}>
             {paying ? '결제창 여는 중…' : `${order ? won(order.amount) : ''} 결제하기`}
           </button>
-          <p className="pay-note">지금은 테스트 결제라 실제로 돈이 나가지 않아요.</p>
         </>
       )}
       {user && isPackId(product) && <SkipPay body={{ product }} onDone={(r) => router.push(`/me/pay/success?${new URLSearchParams({ paymentKey: r.paymentKey ?? '', orderId: r.orderId ?? '', amount: String(r.amount ?? '') })}`)} />}

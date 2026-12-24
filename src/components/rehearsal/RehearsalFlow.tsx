@@ -17,6 +17,7 @@ import { KEEP_FREE, KEEP_PAID, lastGoal, saveCoach, saveReport } from '@/lib/dat
 import type { TalkCoach } from '@/lib/coach/rehearsalCoach';
 import { ScriptCheck } from './ScriptCheck';
 import { useToast } from '@/components/ui/Toast';
+import { PAYMENTS_OPEN } from '@/lib/beta';
 import { isPhone } from '@/lib/phone';
 import { Studio, type StudioResult } from './Studio';
 import { STEPS, Wizard, type StepId } from './Wizard';
@@ -277,9 +278,9 @@ export function RehearsalFlow() {
       return (
         <section className="screen"><div className="page">
           <h1 className="title">크레딧을 다 썼어요</h1>
-          <p className="subtitle">리허설 한 번에 {c.cost}크레딧이 필요해요. 남은 크레딧은 {c.left}이에요. 다음 달 1일에 다시 채워지고, 그 전에 크레딧만 따로 살 수도 있어요.</p>
+          <p className="subtitle">리허설 한 번에 {c.cost}크레딧이 필요해요. 남은 크레딧은 {c.left}이에요. 다음 달 1일에 다시 채워{PAYMENTS_OPEN ? '지고, 그 전에 크레딧만 따로 살 수도 있어요' : '져요'}.</p>
           <div className="next-actions">
-            <Link className="btn" href="/me/pay?product=pack48">크레딧 48 구매</Link>
+            {PAYMENTS_OPEN && <Link className="btn" href="/me/pay?product=pack48">크레딧 48 구매</Link>}
             <Link className="btn-ghost" href="/me/plan">요금제 보기</Link>
             <button type="button" className="btn-ghost" onClick={() => setStage('wizard')}>설정으로 돌아가기</button>
           </div>

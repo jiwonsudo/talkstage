@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hasTransfer, readConsent } from '@/lib/legal';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { currentUser } from '@/lib/coach/coachAccess';
 import { STT_MAX_BYTES, STT_RATE, type SttWord } from '@/lib/coach/serverStt';
@@ -19,6 +20,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await currentUser();
   if (!me) return fail('로그인이 필요해요.', 401);
+  if (!hasTransfer(readConsent(me.user), 'elevenlabs')) return fail('음성을 받아쓰기 회사로 보내는 데 동의해야 쓸 수 있어요.', 403);
   const admin = getAdminSupabase();
   if (!key() || !admin) return fail('서버에 음성 인식 설정이 없어요.', 501);
   if (Number(req.headers.get('content-length') ?? 0) > STT_MAX_BYTES) return fail('소리 조각이 너무 커요.', 413);

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { PAYMENTS_OPEN, PAY_CLOSED } from '@/lib/beta';
 import { getServerSupabase } from '@/lib/supabase/server';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { PaymentPending, billingSecret, issueBillingKey, payPlan } from '@/lib/billing/server';
@@ -17,6 +18,7 @@ const rank = (p: string | null) => (p === 'Headliner' ? 2 : p === 'Spotlight' ? 
  * - plan 이 있으면 등록된 카드로 바로 결제해요. 금액은 DB 가 정해요(업그레이드는 남은 날만큼 빼요).
  */
 export async function POST(req: Request) {
+  if (!PAYMENTS_OPEN) return fail(PAY_CLOSED, 403);
   const admin = getAdminSupabase();
   if (!billingSecret() || !admin) return fail('서버에 정기결제 설정이 없어요.', 501);
   const supabase = await getServerSupabase();

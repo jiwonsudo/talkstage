@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { PAYMENTS_OPEN, PAY_CLOSED } from '@/lib/beta';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 
 type Body = { paymentKey?: unknown; orderId?: unknown; amount?: unknown };
@@ -12,6 +13,7 @@ const fail = (error: string, status = 400) => NextResponse.json({ error }, { sta
  * 금액은 항상 DB 값을 써요. 같은 주문을 두 번 불러도(새로 고침 등) 크레딧은 한 번만 들어가요.
  */
 export async function POST(req: Request) {
+  if (!PAYMENTS_OPEN) return fail(PAY_CLOSED, 403);
   const secret = process.env.TOSS_SECRET_KEY;
   const admin = getAdminSupabase();
   if (!secret || !admin) return fail('서버에 결제 설정이 없어요.', 501);

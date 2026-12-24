@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NextResponse } from 'next/server';
+import { hasTransfer, readConsent } from '@/lib/legal';
 import { getAdminSupabase } from '@/lib/supabase/admin';
 import { currentUser, talkAccess } from '@/lib/coach/coachAccess';
 import { TALK_MAX_CHARS, TALK_MIN_CHARS, talkChars, type TalkReq } from '@/lib/coach/rehearsalCoach';
@@ -25,6 +26,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await currentUser();
   if (!me) return fail('로그인이 필요해요.', 401);
+  if (!hasTransfer(readConsent(me.user), 'anthropic')) return fail('글을 AI 회사로 보내는 데 동의해야 쓸 수 있어요.', 403);
   const access = await talkAccess(me.user.id, me.supabase);
   if (access.state === 'off') return fail(access.reason, 503);
   if (access.state === 'plan') return fail('말한 내용 AI 코칭은 Spotlight 요금제부터 쓸 수 있어요.', 402);

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './globals.css';
 import { AuthProvider } from '@/components/auth/AuthProvider';
+import { ConsentProvider } from '@/components/auth/ConsentProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ConfirmProvider } from '@/components/ui/Confirm';
 import { Navbar } from '@/components/nav/Navbar';
@@ -42,7 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="ko" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: JS_FLAG + ';' + THEME_SCRIPT }} /></head>
-      <body><ToastProvider><ConfirmProvider><Suspense><AuthProvider><ContactProvider><Navbar /><ScreenTransition /><main>{children}</main></ContactProvider></AuthProvider></Suspense></ConfirmProvider></ToastProvider></body>
+      <body><ToastProvider><ConfirmProvider><Suspense><AuthProvider><ConsentProvider><ContactProvider><Navbar /><ScreenTransition /><main>{children}</main></ContactProvider></ConsentProvider></AuthProvider></Suspense></ConfirmProvider></ToastProvider></body>
     </html>
   );
 }
