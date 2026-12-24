@@ -9,7 +9,7 @@ import { fetchProfile } from '@/lib/data/profile';
 import type { Profile } from '@/lib/data/types';
 import { AuthDialog, type AuthMode } from './AuthDialog';
 
-type OpenOpts = { mode?: AuthMode; reason?: string; next?: string };
+type OpenOpts = { mode?: AuthMode; reason?: string; next?: string; find?: 'pw' | 'id' };
 type AuthCtx = {
   configured: boolean;
   ready: boolean;
@@ -78,10 +78,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
     const code = q.get('code');
     if (code) { location.replace(`/auth/callback?code=${encodeURIComponent(code)}&next=%2Fme%2Frehearsals`); return; }
+    // 비밀번호 찾기 링크가 첫 화면으로 튕겨도 새 비밀번호 화면으로 이어 줘요
+    if (h.get('type') === 'recovery' && h.get('access_token')) { location.replace(`/auth/reset${location.hash}`); return; }
     const err = q.get('error') ?? h.get('error');
     if (!err || q.get('login') === '1') return;
     const detail = q.get('error_description') ?? h.get('error_description') ?? '';
-    const why = err === 'access_denied' ? 'cancelled' : /email/i.test(detail) ? 'email' : 'social';
+    const why = (q.get('error_code') ?? h.get('error_code')) === 'otp_expired' ? 'expired' : err === 'access_denied' ? 'cancelled' : /email/i.test(detail) ? 'email' : 'social';
     location.replace(`/?login=1&error=${why}&next=%2Fme%2Frehearsals`);
   }, []);
 
@@ -94,6 +96,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       open: true, mode: 'in', next: params.get('next') ?? undefined,
       reason: params.get('error') === 'cancelled'
         ? '소셜 로그인을 취소했어요. 다른 방법으로 계속하거나 다시 시도해 주세요.'
+        : params.get('error') === 'expired'
+          ? '메일 링크가 만료됐거나 이미 쓴 링크예요. 로그인해 보고, 안 되면 비밀번호 찾기나 회원가입을 다시 해 주세요.'
         : params.get('error') === 'email'
           ? '소셜 계정에서 이메일을 받지 못했어요. 이메일 제공에 동의했는지, 그 계정의 이메일이 인증돼 있는지 확인해 주세요.'
           : params.get('error')
@@ -136,6 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         mode={shown.mode ?? 'in'}
         reason={shown.reason}
         next={shown.next}
+        find={shown.find}
         onClose={() => { pending.current = null; setUrlHandled(urlKey); setDlg((d) => ({ ...d, open: false })); }}
         onSignedIn={onSignedIn}
       />

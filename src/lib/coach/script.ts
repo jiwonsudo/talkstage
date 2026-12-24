@@ -137,7 +137,7 @@ const hint = (re: RegExp) => re.source.split('|').filter((w) => /^[가-힣 ]+$/.
 export function analyzeScript(text: string, { purpose, targetSec, keyMessage = '' }: { purpose: Purpose; targetSec: number; keyMessage?: string }): ScriptAnalysis {
   const keyWords = new Set(String(keyMessage).split(/\s+/).map(stem).filter((w) => w.length >= 2 && !STOP.has(w)));
   const sents: Sent[] = splitScript(text).map((r) => ({ ...r, syl: syllables(r.text), ...guide(r, keyWords), role: null, flow: null }));
-  const spm = (purpose.targets.spm[0] + purpose.targets.spm[1]) / 2;
+  const spm = purpose.targets.read;
   const totalSyl = sents.reduce((s, x) => s + x.syl, 0);
   const paras = sents.length ? sents[sents.length - 1].para + 1 : 0;
   const estSec = (totalSyl / spm) * 60 + sents.length * 0.45 + paras * 0.8;

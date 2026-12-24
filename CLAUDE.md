@@ -96,6 +96,7 @@ pnpm dev        # http://localhost:5180 (Supabase 리다이렉트와 맞추려�
 - AI 대본 코칭 하네스(`lib/coach/scriptHarness.ts`, 서버 전용): 1단계 Haiku 5.5 가 대본만 읽고 상황·주제·청중·요청·핵심 메시지·구성을 파악하고 사용자가 고른 상황·적은 핵심 메시지와 맞는지 판단 → 2단계 Sonnet 5.5 가 그 결과 + 목적별 기준(LENS)·자세·보여 주는 것(`delivery.ts`)·목표 시간/분량으로 고칠 문장·첫/끝 문장·발표 방식·문장별 전달 단서(쉬기·강조·가리키기·들어 보이기·시선). 인용은 대본에 실제로 있는 것만 남김. 받은 결과는 이 기기 localStorage `ts-ai-coach-v1`. AI 가 만든 부분(총평·고칠 문장의 "이렇게"·첫/끝 문장·전달 단서)은 보라 `AI` 태그(`.ai-tag`)로 표시하고, 지금 대본 기준 결과면 읽기 가이드의 해당 문장 아래에도 "AI · 고쳐 쓰기/쉬기…"(`.rd-ai`, 인용을 띄어쓰기·문장부호 빼고 맞춤)를 붙임.
 - 말한 내용 AI 코칭(`lib/coach/rehearsalHarness.ts` 서버 전용, `/api/rehearsal/coach`): 리포트에서 버튼을 눌러야 받아쓴 말·대본을 보냄(영상·음성은 안 보냄, 서버·DB 저장 안 함). 유료 요금제, **리허설 크레딧에 포함**(따로 차감 없음), 리허설당 성공 3번까지. 인용은 `groundCoach()` 가 받아쓰기에서 찾은 것만 시각을 붙이고, 말하지 않은 숫자는 `[숫자]`로 바꿈. 받아쓰기가 없으면 받을 수 없음. 결과의 `next.goal` 은 같은 제목의 다음 녹화(`Setup.goal`)로 이어지고 지켰는지 AI 가 확인함.
 - 받아쓰기는 두 가지: Chrome 계열은 Web Speech(Google, 녹화 중), iOS·Safari·Firefox·올린 영상은 끝난 뒤 서버 음성 인식(`lib/coach/serverStt.ts` → `/api/rehearsal/transcribe` → ElevenLabs Scribe v3, `ELEVENLABS_API_KEY`). 서버 쪽은 **기본 꺼짐, 사용자가 켜야만** 전송. 소리만 16kHz PCM 2분 조각으로 보내고(Vercel 4.5MB 한도) 서버에 저장하지 않음. 하루 2시간 한도, 크레딧은 안 씀. 키가 없으면 토글이 안 보임. 조각 하나라도 실패하면 받아쓰기 없이 분석.
+- 테스트용 "결제 없이 넘어가기"(`me/SkipPay`, `/api/payments/skip`): 토스 키가 둘 다 `test_` 이고 로그인한 이메일이 `TEST_PAY_SKIP`(쉼표로 여러 개)에 있을 때만(개발 서버도 같음). 실제 이메일은 코드·문서에 적지 말 것. 정식 오픈 때 환경 변수를 지울 것. 이렇게 산 건 payment_key 가 `skip_` 로 시작함.
 - 구독 결제는 토스가 코드와 함께 거절한 것(`TossRejected`)만 실패로 적음. 시간 초과·5xx 는 주문번호로 조회하고, 그래도 모르면 `ready` 로 남겨 `PaymentPending`. 다음 요청과 cron 이 `settleOpen()` 으로 정리함. `ready` 가 있는데 새 주문을 만들지 말 것.
 - 대본과 비교(`lib/coach/scriptMatch.ts`)는 브라우저에서 계산, 모든 요금제. 리포트 전체는 `lib/data/reportStore.ts`(IndexedDB, 이 기기만, 영상 없음)에 저장하고 `/me/report/[id]` 에서 다시 엶: 무료 최근 3개, 유료 전체. 기록·계정을 지우면 함께 지움.
 - 테스트: `pnpm test`(node:test, `tests/`). 대본 비교·인용 찾기·숫자 가리기를 고치면 꼭 돌릴 것.
@@ -126,6 +127,8 @@ pnpm dev        # http://localhost:5180 (Supabase 리다이렉트와 맞추려�
 - 최근 로그인(`lib/auth/lastLogin.ts`, localStorage `ts-last-login`, 비밀번호는 저장 안 함): 이메일이면 로그인 창에 "최근 로그인한 계정" 카드 + 비밀번호만(다른 계정·이 기기에서 기록 지우기), 카카오·Google 이면 그 버튼에 "최근 사용" 말풍선. 소셜은 떠나기 전에 `ts-login-pending` 에 방법을 적고 돌아와서 확정.
 - 소셜로만 가입한 계정(`user.hasPassword === false`)은 비밀번호가 없어서 계정 관리에서 비밀번호 바꾸기 대신 "로그인 방법" 안내, 계정 삭제는 버튼 → 확인 창에서 "계정을 삭제하겠습니다" 입력(비밀번호 있는 계정은 비밀번호도, `useAsk` 의 fields/check). 삭제하면 `/api/account` 가 카카오 연결 끊기(`KAKAO_ADMIN_KEY` 있을 때) → 사용자 삭제, 앱은 최근 로그인 기록도 지움. 카카오 프로필 사진은 Supabase 가 항상 요청하는 범위라 동의항목에서 끄면 KOE205 → "선택 동의"로 두고 앱에서는 안 씀.
 - Supabase Site URL 은 운영 주소, Redirect URLs 는 `https://talkstage-three.vercel.app/**`·`http://localhost:5180/**` 처럼 `**` 로(콜백에 `?next=` 가 붙어서 정확히 일치하는 주소만 넣으면 Site URL 로 튕김). 랜딩에 `?code=`·`#error=` 가 남아 돌아오면 `AuthProvider` 가 콜백으로 넘기거나 이유를 보여 줌.
+- 비밀번호 찾기(`auth/FindAccount`, `lib/auth/recovery.ts`, `/auth/reset`): 다른 기기에서 메일을 열어도 되게 PKCE 가 아닌 implicit 전용 클라이언트를 씀. 바꾸면 모든 기기 로그아웃 후 이 브라우저만 로그인. 이메일 찾기는 전화번호를 안 받아서 이 기기 기록 + 짐작 가는 주소(3개까지)로 같은 메일을 보내는 방식. **가입 여부를 화면에 드러내지 말 것.** 메일은 Supabase 가 보냄(기본 메일 서버는 한도가 아주 작아서 정식 오픈 전 SMTP 연결 필요).
+- 말 빠르기 범위(`targets.spm`)는 개인 스타일이라 넓게(폭 약 150), 범위 안은 감점 없음. 대본 예상 시간은 `targets.read` 를 씀.
 - 소셜 로그인 취소·실패는 `/?login=1&error=cancelled|social&next=` 로 돌아와 이유를 보여 주고 원래 화면을 기억.
 
 ## UI 디테일 규칙

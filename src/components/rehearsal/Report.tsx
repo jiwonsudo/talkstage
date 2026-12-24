@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Picto } from '@/components/ui/Picto';
 import { outcomeWeight, pickOutcomes, REASON_TEXT, type Analysis } from '@/lib/coach/analysis';
-import { coachFor, EVIDENCE, NOT_USED, selfCompare, type Coaching } from '@/lib/coach/coach';
+import { coachFor, EVIDENCE, selfCompare, type Coaching } from '@/lib/coach/coach';
 import { download, fixDuration, makeThumbs, pickMime, seekTo } from '@/lib/coach/media';
 import { TalkCoach, ScriptCompare } from './TalkCoach';
 import { toSegments, type TalkCoach as TalkCoachResult } from '@/lib/coach/rehearsalCoach';
@@ -471,8 +471,6 @@ export function Report({ result: R, videoURL, rehearsalId, coach, onCoach, setup
                 {R.limits.length ? R.limits.map((l) => <li key={l}>{l}</li>) : <li>특별한 측정 문제는 없었어요.</li>}
                 <li>목표 범위는 연구와 실무 가이드를 참고해 정한 프로토타입 기준값이에요. 한국어 발표 데이터로 보정하는 중이에요.</li>
               </ul>
-              <h3>일부러 쓰지 않은 근거</h3>
-              <ul className="limits">{NOT_USED.map((n) => <li key={n.name}><b>{n.name}</b> {n.why}</li>)}</ul>
             </div>
             <div>
               <h3>이번 리포트에 쓴 근거</h3>

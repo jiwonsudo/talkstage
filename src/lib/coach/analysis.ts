@@ -702,7 +702,8 @@ export function analyze({ audio, vision, transcript, calib, purpose, setup, dura
   };
   // 속도
   if (spm != null) {
-    const s = rangeScore(spm, T.spm, 80) - 40 * (fastFrac + slowFrac * 0.5);
+    // 범위 안이면 가운데가 아니어도 깎지 않아요(개인 스타일)
+    const s = (spm >= lo && spm <= hi ? 100 : rangeScore(spm, T.spm, 120)) - 40 * (fastFrac + slowFrac * 0.5);
     mk('pace', clamp(s, 0, 100), dirOf(spm, T.spm), Math.round(spm), spm, `${lo}–${hi}음절/분`, { fastFrac, source: rateSource });
   } else mk('pace', null, null, null, null, `${lo}–${hi}음절/분`);
   // 쉼

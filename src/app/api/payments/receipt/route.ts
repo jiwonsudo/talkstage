@@ -22,6 +22,8 @@ export async function GET(req: Request) {
   if (error || !row) return fail('결제를 찾지 못했어요.', 404);
   if (row.status !== 'paid' || !row.payment_key) return fail('완료된 결제만 영수증이 있어요.', 404);
 
+  if (row.payment_key.startsWith('skip_')) return fail('테스트로 넘어간 결제라 영수증이 없어요.', 404);
+
   const secret = src === 'order' ? process.env.TOSS_SECRET_KEY : process.env.TOSS_BILLING_SECRET_KEY;
   if (!secret) return fail('서버에 결제 설정이 없어요.', 501);
   const res = await fetch(`https://api.tosspayments.com/v1/payments/${encodeURIComponent(row.payment_key)}`, {

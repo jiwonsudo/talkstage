@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase/client';
 import { supabaseReady } from '@/lib/supabase/config';
 import { useSocialEnabled, type Social } from '@/lib/supabase/providers';
+import { FindAccount } from './FindAccount';
 import { PatternArt } from '@/components/ui/PatternArt';
 import { forgetLast, loadLast, markSocialPending, rememberEmailLogin, type LastLogin } from '@/lib/auth/lastLogin';
 
@@ -27,15 +28,19 @@ type Props = {
   mode: AuthMode;
   reason?: string;
   next?: string;
+  /** 로그인 대신 비밀번호·이메일 찾기로 열기 */
+  find?: 'pw' | 'id';
   onClose: () => void;
   onSignedIn: () => void;
 };
 
-export function AuthDialog({ open, mode: initialMode, reason, next, onClose, onSignedIn }: Props) {
+export function AuthDialog({ open, mode: initialMode, reason, next, find: initialFind, onClose, onSignedIn }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const pathname = usePathname();
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [find, setFind] = useState<'pw' | 'id' | null>(null);
+  const [typed, setTyped] = useState(''); // 로그인 칸에 적던 이메일은 찾기 화면으로 이어 줘요
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,7 +55,7 @@ export function AuthDialog({ open, mode: initialMode, reason, next, onClose, onS
     if (!d) return;
     if (open && !d.open) {
       const l = loadLast();
-      setMode(initialMode); setErr(''); setNote(''); formRef.current?.reset();
+      setMode(initialMode); setFind(initialFind ?? null); setTyped(''); setErr(''); setNote(''); formRef.current?.reset();
       setLast(l); setOther(false);
       d.showModal();
       // 최근 이메일 계정이면 비밀번호 칸에 바로, 아니면 창에(버튼 둘레 파란 테두리 방지)
@@ -60,7 +65,7 @@ export function AuthDialog({ open, mode: initialMode, reason, next, onClose, onS
       setClosing(true);
       setTimeout(() => { setClosing(false); d.close(); }, 220);
     }
-  }, [open, initialMode]);
+  }, [open, initialMode, initialFind]);
 
   const up = mode === 'up';
   const recent = !up && !other && last?.method === 'email' && last.email ? last : null;
@@ -111,6 +116,15 @@ export function AuthDialog({ open, mode: initialMode, reason, next, onClose, onS
     }
   }
 
+  const openFind = (v: 'pw' | 'id') => {
+    setTyped(formRef.current ? String(new FormData(formRef.current).get('email') ?? '').trim() : '');
+    setErr(''); setFind(v);
+  };
+  const closeBtn = (
+    <button type="button" className="dlg-x" aria-label="닫기" onClick={onClose}>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
+  );
   const socOn = useSocialEnabled();
 
   async function social(provider: Social) {
@@ -134,10 +148,8 @@ export function AuthDialog({ open, mode: initialMode, reason, next, onClose, onS
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div className="auth-art art-2" aria-hidden="true"><PatternArt /></div>
-      <form ref={formRef} onSubmit={submit} noValidate>
-        <button type="button" className="dlg-x" aria-label="닫기" onClick={onClose}>
-          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
+      {find ? <FindAccount closeBtn={closeBtn} view={find} email={typed} onView={setFind} onBack={() => { setFind(null); setMode('in'); setErr(''); }} /> : <form ref={formRef} onSubmit={submit} noValidate>
+        {closeBtn}
         <h2 id="authTitle"><span key={mode} className="swap-in">{up ? '회원가입' : '로그인'}</span></h2>
         <p className="auth-sub">{reason ?? DEFAULT_SUB}</p>
         <div className="seg" role="tablist" aria-label="로그인 또는 회원가입">
@@ -185,7 +197,13 @@ export function AuthDialog({ open, mode: initialMode, reason, next, onClose, onS
         <p className="auth-err" role="alert">{err}</p>
         {note && <p className="soc-note" role="status">{note}</p>}
         <button type="submit" className="btn-fill btn-block" disabled={busy || !supabaseReady}><span key={mode} className="swap-in">{up ? '가입하고 시작하기' : '로그인'}</span></button>
-      </form>
+        {!up && (
+          <p className="find-links">
+            <button type="button" onClick={() => openFind('id')}>이메일 찾기</button>
+            <button type="button" onClick={() => openFind('pw')}>비밀번호 찾기</button>
+          </p>
+        )}
+      </form>}
     </dialog>
   );
 }

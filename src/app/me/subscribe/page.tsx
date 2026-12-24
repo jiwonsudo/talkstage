@@ -5,6 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { loadTossPayments } from '@tosspayments/tosspayments-sdk';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { SubscribeDone } from '@/components/me/SubscribeDone';
+import { SkipPay } from '@/components/me/SkipPay';
+import { REHEARSALS_CHANGED } from '@/lib/data/rehearsals';
 import { fetchSubscription, shortDate, startPlan, type Subscription } from '@/lib/data/billing';
 import { PLAN_PRICE, PLANS, planUsage, isPaidPlan, isPlanId, won, type PlanId } from '@/lib/plans';
 
@@ -115,6 +117,13 @@ export default function Subscribe() {
             <button type="button" className="btn-fill btn-block" disabled={busy} onClick={registerCard}>
               {busy ? '카드 등록창 여는 중…' : onlyCard ? '새 카드 등록하기' : `카드 등록하고 ${won(amount)} 결제하기`}
             </button>
+          )}
+          {plan && !onlyCard && (
+            <SkipPay body={{ plan }} onDone={async (r) => {
+              await refresh();
+              window.dispatchEvent(new Event(REHEARSALS_CHANGED));
+              setDone({ plan, periodEnd: r.periodEnd ?? '' });
+            }} />
           )}
         </div>
       )}

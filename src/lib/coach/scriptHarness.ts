@@ -104,7 +104,7 @@ export async function runHarness(req: CoachReq): Promise<{ brief: ScriptBrief; c
   const aid: AidId = aidOf(purpose.id, req.aid as AidId);
   const audience = audienceOf(aid, posture);
   const dlv = deliveryOf(purpose.id);
-  const spm = (purpose.targets.spm[0] + purpose.targets.spm[1]) / 2;
+  const spm = purpose.targets.read;
   const estSec = Math.round((script.replace(/\s/g, '').length / spm) * 60 * 1.12);
   const mmss = (s: number) => `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ''}`;
   const client = new Anthropic();

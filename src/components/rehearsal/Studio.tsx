@@ -365,7 +365,7 @@ export function Studio({ draft, setup, autoStart, onFocusClear, onEdit, onDone, 
       rate = rv ? String(rv) : '–';
       const [lo, hi] = p.targets.spm;
       pace = rv == null || n < 10 ? null : rv >= lo - 30 && rv <= hi + 30;
-      if (rv && rv > hi + 45 && n > 20) showCue('pace', '조금만 천천히 말해 보세요');
+      if (rv && rv > hi + 30 && n > 20) showCue('pace', '조금만 천천히 말해 보세요');
       tx = `${st.transcriber.finals.at(-1)?.text ?? ''} ${st.transcriber.interim}`.trim().slice(-60);
     }
     if (st.audio && st.calib) {

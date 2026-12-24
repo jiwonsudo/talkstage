@@ -76,7 +76,7 @@ export async function findPayment(orderId: string, amount: number): Promise<{ st
   }
 }
 
-async function markPaid(admin: SupabaseClient, orderId: string, paymentKey: string, amount: number): Promise<Paid> {
+export async function markPaid(admin: SupabaseClient, orderId: string, paymentKey: string, amount: number): Promise<Paid> {
   const { data, error } = await admin.rpc('sub_payment_paid', { p_order_id: orderId, p_payment_key: paymentKey, p_amount: amount });
   if (error) {
     // 주문이 ready 로 남아서 다음 요청이나 매일 도는 작업이 다시 반영해요

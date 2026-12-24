@@ -137,17 +137,7 @@ export const EVIDENCE: Record<string, Evidence> = {
   },
 };
 
-// 앱이 일부러 쓰지 않는 근거
-export const NOT_USED = [
-  {
-    name: '메라비언의 7-38-55 법칙',
-    why: '감정·태도를 전달하는 단어 하나 수준의 실험에서 나온 결과라 발표 전체에 일반화할 수 없습니다.',
-  },
-  {
-    name: '파워 포즈(자세가 호르몬을 바꾼다는 주장)',
-    why: '후속 재현 연구에서 호르몬 효과가 확인되지 않아 근거로 쓰지 않습니다. 열린 자세가 청중에게 주는 인상만 다룹니다.',
-  },
-];
+// 메라비언 7-38-55, 파워 포즈는 재현·일반화 문제가 있어 근거로 쓰지 않아요(추가하지 말 것).
 
 const purposeLine: Partial<Record<CatId, Record<string, Record<string, string>>>> = {
   pace: {
@@ -210,15 +200,15 @@ export function coachFor(c: CatResult, purpose: Purpose, setup: Setup): Coaching
     case 'pace':
       out.evidence = P === 'lecture' ? ['mayer', 'gallo2014'] : ['gallo2014', 'goldmaneisler1968'];
       if (d === 'high') {
-        out.headline = `말이 빠른 편이에요 (분당 ${c.value}음절)`;
+        out.headline = `말이 많이 빨라요 (분당 ${c.value}음절)`;
         out.advice = pl('pace', 'fast', P) || '문장이 끝날 때마다 한 박자 쉬세요.';
         out.drill = '대본의 문장 끝마다 “/” 표시를 하고, 표시에서 속으로 “하나”를 세고 다음 문장으로 넘어가세요.';
       } else if (d === 'low') {
-        out.headline = `말이 느린 편이에요 (분당 ${c.value}음절)`;
-        out.advice = pl('pace', 'slow', P);
+        out.headline = `말이 많이 느려요 (분당 ${c.value}음절)`;
+        out.advice = `${pl('pace', 'slow', P)} 일부러 천천히 말한 거라면 그대로 둬도 괜찮아요.`;
         out.drill = '핵심 문장 3개를 정하고, 그 문장만 외워서 막힘 없이 말하는 연습을 하세요.';
       } else {
-        out.headline = `속도가 ${purpose.label}에 알맞아요 (분당 ${c.value}음절)`;
+        out.headline = `듣기 편한 속도예요 (분당 ${c.value}음절)`;
         out.advice = '중요한 문장에서만 조금 늦추면 강조 효과가 더 커집니다.';
       }
       break;

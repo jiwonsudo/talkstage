@@ -26,6 +26,7 @@ const TITLES: Record<string, string> = {
   '/me/plan': '요금제·크레딧 관리',
   '/me/billing': '결제 관리',
   '/me/support': '지원 받기',
+  '/auth/reset': '비밀번호 찾기',
   '/me/settings': '설정',
 };
 

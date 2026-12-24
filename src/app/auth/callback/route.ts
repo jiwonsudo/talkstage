@@ -16,6 +16,6 @@ export async function GET(request: NextRequest) {
   if (detail) console.error('social login failed', searchParams.get('error_code'), detail);
   // 취소했거나(카카오·구글 동의 화면에서 취소) 교환에 실패하면 로그인 창을 다시 열고, 원래 가려던 화면은 그대로 기억해요.
   const cancelled = searchParams.get('error') === 'access_denied';
-  const why = cancelled ? 'cancelled' : /email/i.test(detail) ? 'email' : 'social';
+  const why = searchParams.get('error_code') === 'otp_expired' ? 'expired' : cancelled ? 'cancelled' : /email/i.test(detail) ? 'email' : 'social';
   return NextResponse.redirect(`${origin}/?login=1&error=${why}&next=${encodeURIComponent(safeNext)}`);
 }

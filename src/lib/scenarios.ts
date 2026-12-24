@@ -10,7 +10,7 @@ export type Purpose = {
   label: string;
   summary: string;
   targetSec: number;
-  targets: { spm: Range; pause: Range; pitch: Range; gaze: number; gesture: Record<PostureId, Range>; filler: number; fade: number };
+  targets: { spm: Range; read: number; pause: Range; pitch: Range; gaze: number; gesture: Record<PostureId, Range>; filler: number; fade: number };
   weights: Record<CatId, number>;
   contentChecks: string[];
   outcomes: Outcome[];
@@ -46,7 +46,8 @@ export const CATS: { id: CatId; label: string }[] = [
 ];
 export const CAT_LABEL = Object.fromEntries(CATS.map((c) => [c.id, c.label])) as Record<CatId, string>;
 
-// spm: 분당 음절(쉼 포함, 2초 이상 침묵 제외) · pause: 발화 구간 중 쉼 비율
+// spm: 분당 음절(쉼 포함, 2초 이상 침묵 제외). 말 빠르기는 개인 스타일이라 듣기 어려울 만큼 벗어날 때만 짚게 넓게 잡아요(폭 약 150)
+// read: 대본 길이로 예상 시간을 잴 때 쓰는 속도 · pause: 발화 구간 중 쉼 비율
 // pitch: 음높이 변화(반음 표준편차) · gaze: 카메라 응시 최소 비율
 // gesture: 손짓이 움직이는 시간 비율 · filler: 분당 허용 횟수 · fade: 말끝 흐림 허용 비율
 export const PURPOSES: Purpose[] = [
@@ -56,7 +57,7 @@ export const PURPOSES: Purpose[] = [
     summary: '결론부터 차분하고 또렷하게. 신뢰감이 핵심이에요.',
     targetSec: 60,
     targets: {
-      spm: [260, 320], pause: [0.15, 0.28], pitch: [2.0, 4.5], gaze: 0.75,
+      spm: [200, 350], read: 290, pause: [0.15, 0.28], pitch: [2.0, 4.5], gaze: 0.75,
       gesture: { seated: [0.03, 0.2], standing: [0.05, 0.25] }, filler: 2, fade: 0.25,
     },
     weights: { pace: 1, pause: 1, tone: 0.8, gaze: 1.3, posture: 1.3, gesture: 0.5, filler: 1.2, content: 1.2, time: 0.8, showing: 0.5 },
@@ -84,7 +85,7 @@ export const PURPOSES: Purpose[] = [
     summary: '짧은 시간에 확신을 전달. 에너지와 숫자의 임팩트.',
     targetSec: 600,
     targets: {
-      spm: [290, 350], pause: [0.12, 0.24], pitch: [2.8, 6.0], gaze: 0.65,
+      spm: [230, 380], read: 320, pause: [0.12, 0.24], pitch: [2.8, 6.0], gaze: 0.65,
       gesture: { seated: [0.08, 0.35], standing: [0.15, 0.5] }, filler: 2, fade: 0.2,
     },
     weights: { pace: 1.1, pause: 1, tone: 1.3, gaze: 1, posture: 0.9, gesture: 1, filler: 1, content: 1.3, time: 1.2, showing: 1.3 },
@@ -111,7 +112,7 @@ export const PURPOSES: Purpose[] = [
     summary: '결론 먼저, 간결하게. 감정보다 정확성.',
     targetSec: 300,
     targets: {
-      spm: [270, 330], pause: [0.14, 0.26], pitch: [1.8, 4.0], gaze: 0.6,
+      spm: [210, 360], read: 300, pause: [0.14, 0.26], pitch: [1.8, 4.0], gaze: 0.6,
       gesture: { seated: [0.03, 0.2], standing: [0.05, 0.3] }, filler: 2.5, fade: 0.3,
     },
     weights: { pace: 1, pause: 1, tone: 0.7, gaze: 1, posture: 1, gesture: 0.6, filler: 1.2, content: 1.4, time: 1.2, showing: 0.9 },
@@ -138,7 +139,7 @@ export const PURPOSES: Purpose[] = [
     summary: '이해할 시간을 주는 속도. 질문과 반복.',
     targetSec: 600,
     targets: {
-      spm: [230, 290], pause: [0.2, 0.34], pitch: [2.5, 5.5], gaze: 0.5,
+      spm: [170, 320], read: 260, pause: [0.2, 0.34], pitch: [2.5, 5.5], gaze: 0.5,
       gesture: { seated: [0.08, 0.35], standing: [0.15, 0.5] }, filler: 3, fade: 0.3,
     },
     weights: { pace: 1.2, pause: 1.3, tone: 1.1, gaze: 0.8, posture: 0.8, gesture: 1, filler: 1, content: 1.1, time: 0.8, showing: 1.0 },
@@ -165,7 +166,7 @@ export const PURPOSES: Purpose[] = [
     summary: '논리적인 흐름과 명료한 전달.',
     targetSec: 600,
     targets: {
-      spm: [260, 320], pause: [0.15, 0.28], pitch: [2.0, 4.5], gaze: 0.5,
+      spm: [200, 350], read: 290, pause: [0.15, 0.28], pitch: [2.0, 4.5], gaze: 0.5,
       gesture: { seated: [0.05, 0.25], standing: [0.1, 0.4] }, filler: 2.5, fade: 0.3,
     },
     weights: { pace: 1.1, pause: 1.1, tone: 0.9, gaze: 0.8, posture: 0.8, gesture: 0.7, filler: 1, content: 1.3, time: 1.1, showing: 1.0 },
@@ -192,7 +193,7 @@ export const PURPOSES: Purpose[] = [
     summary: '문제에서 결과까지 한 줄로. 심사위원의 질문까지 대비.',
     targetSec: 600,
     targets: {
-      spm: [260, 320], pause: [0.15, 0.28], pitch: [2.0, 4.8], gaze: 0.55,
+      spm: [200, 350], read: 290, pause: [0.15, 0.28], pitch: [2.0, 4.8], gaze: 0.55,
       gesture: { seated: [0.05, 0.25], standing: [0.1, 0.4] }, filler: 2.5, fade: 0.3,
     },
     weights: { pace: 1, pause: 1, tone: 1, gaze: 1, posture: 0.9, gesture: 0.8, filler: 1.1, content: 1.3, time: 1.2, showing: 1.3 },
@@ -219,7 +220,7 @@ export const PURPOSES: Purpose[] = [
     summary: '감정의 흐름. 완급 조절과 극적인 쉼.',
     targetSec: 180,
     targets: {
-      spm: [220, 290], pause: [0.22, 0.36], pitch: [3.0, 7.0], gaze: 0.65,
+      spm: [160, 320], read: 255, pause: [0.22, 0.36], pitch: [3.0, 7.0], gaze: 0.65,
       gesture: { seated: [0.05, 0.3], standing: [0.1, 0.45] }, filler: 2, fade: 0.2,
     },
     weights: { pace: 1, pause: 1.3, tone: 1.4, gaze: 1, posture: 0.8, gesture: 0.8, filler: 1, content: 1, time: 1, showing: 0.6 },

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { loadTossPayments, type TossPaymentsWidgets } from '@tosspayments/tosspayments-sdk';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { SkipPay } from '@/components/me/SkipPay';
+import { useRouter } from '@/lib/nav';
 import { createOrder, type Order } from '@/lib/data/payments';
 import { PACKS, isPackId, packList, packSave, won } from '@/lib/plans';
 
@@ -17,6 +19,7 @@ const CLIENT_KEY = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? '';
 export default function Pay() {
   const product = useSearchParams().get('product');
   const { user } = useAuth();
+  const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [err, setErr] = useState(() => (isPackId(product) ? (CLIENT_KEY ? '' : '결제 설정(클라이언트 키)이 없어요.') : '고를 수 없는 상품이에요.'));
   const [ready, setReady] = useState(false);
@@ -96,6 +99,7 @@ export default function Pay() {
           <p className="pay-note">지금은 테스트 결제라 실제로 돈이 나가지 않아요.</p>
         </>
       )}
+      {user && isPackId(product) && <SkipPay body={{ product }} onDone={(r) => router.push(`/me/pay/success?${new URLSearchParams({ paymentKey: r.paymentKey ?? '', orderId: r.orderId ?? '', amount: String(r.amount ?? '') })}`)} />}
     </div>
   );
 }
