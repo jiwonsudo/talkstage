@@ -129,7 +129,7 @@ pnpm dev        # http://localhost:5180 (Supabase 리다이렉트와 맞추려�
 - 최근 로그인(`lib/auth/lastLogin.ts`, localStorage `ts-last-login`, 비밀번호는 저장 안 함): 이메일이면 로그인 창에 "최근 로그인한 계정" 카드 + 비밀번호만(다른 계정·이 기기에서 기록 지우기), 카카오·Google 이면 그 버튼에 "최근 사용" 말풍선. 소셜은 떠나기 전에 `ts-login-pending` 에 방법을 적고 돌아와서 확정.
 - 소셜로만 가입한 계정(`user.hasPassword === false`)은 비밀번호가 없어서 계정 관리에서 비밀번호 바꾸기 대신 "로그인 방법" 안내, 계정 삭제는 버튼 → 확인 창에서 "계정을 삭제하겠습니다" 입력(비밀번호 있는 계정은 비밀번호도, `useAsk` 의 fields/check). 삭제하면 `/api/account` 가 카카오 연결 끊기(`KAKAO_ADMIN_KEY` 있을 때) → 사용자 삭제, 앱은 최근 로그인 기록도 지움. 카카오 프로필 사진은 Supabase 가 항상 요청하는 범위라 동의항목에서 끄면 KOE205 → "선택 동의"로 두고 앱에서는 안 씀.
 - Supabase Site URL 은 운영 주소, Redirect URLs 는 `https://talkstage-three.vercel.app/**`·`http://localhost:5180/**` 처럼 `**` 로(콜백에 `?next=` 가 붙어서 정확히 일치하는 주소만 넣으면 Site URL 로 튕김). 랜딩에 `?code=`·`#error=` 가 남아 돌아오면 `AuthProvider` 가 콜백으로 넘기거나 이유를 보여 줌.
-- 비밀번호 찾기(`auth/FindAccount`, `lib/auth/recovery.ts`, `/auth/reset`): 다른 기기에서 메일을 열어도 되게 PKCE 가 아닌 implicit 전용 클라이언트를 씀. 바꾸면 모든 기기 로그아웃 후 이 브라우저만 로그인. 이메일 찾기는 전화번호를 안 받아서 이 기기 기록 + 짐작 가는 주소(3개까지)로 같은 메일을 보내는 방식. **가입 여부를 화면에 드러내지 말 것.** 메일은 Supabase 가 보냄(기본 메일 서버는 한도가 아주 작아서 정식 오픈 전 SMTP 연결 필요).
+- 비밀번호 찾기(`auth/FindAccount`, `lib/auth/recovery.ts`, `/auth/reset`): 다른 기기에서 메일을 열어도 되게 PKCE 가 아닌 implicit 전용 클라이언트를 씀. 바꾸면 모든 기기 로그아웃 후 이 브라우저만 로그인. 이메일 찾기는 전화번호를 안 받아서 이 기기 기록 + 짐작 가는 주소(3개까지)로 같은 메일을 보내는 방식. **가입 여부를 화면에 드러내지 말 것.** 메일은 Supabase 가 보냄(2026-12-24 부터 공개 문의 Gmail 계정의 SMTP 로 발송, 시간당 30통. 비밀번호는 Supabase 에만 있음).
 - 말 빠르기 범위(`targets.spm`)는 개인 스타일이라 넓게(폭 약 150), 범위 안은 감점 없음. 대본 예상 시간은 `targets.read` 를 씀.
 - 소셜 로그인 취소·실패는 `/?login=1&error=cancelled|social&next=` 로 돌아와 이유를 보여 주고 원래 화면을 기억.
 
@@ -185,7 +185,7 @@ pnpm dev        # http://localhost:5180 (Supabase 리다이렉트와 맞추려�
 
 ## 남은 일
 
-- [ ] 가입·비밀번호 메일용 SMTP 연결. 보내는 회사(예: Google)를 `/privacy` 4번 위탁 표에 넣을 것
+- [ ] 도메인을 사면 메일 발송을 Gmail 에서 발송 서비스로 옮기고 `/privacy` 4번 위탁 표도 고치기
 
 - [ ] 로그인한 사용자로 기록 저장·크레딧 차감·삭제·문의 저장 실제 확인 (이메일 가입, Confirm email 켜져 있음)
 - [ ] 실제 카메라로 녹화 → 리포트 전체 흐름 확인(StrictMode 카메라 정리 수정 포함)
